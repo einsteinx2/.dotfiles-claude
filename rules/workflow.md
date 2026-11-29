@@ -43,8 +43,6 @@ Rules:
 
 - Do not delete the branch (`git branch -d` or `-D`), also when it is merged. A skill that
   makes its own temporary branches (for example `/cr-apply`) still follows its own cleanup steps.
-- This rule replaces the instruction of `/ff-merge` to keep the topic worktree. After
-  `/ff-merge` lands the branch, remove the worktree with the steps above.
 - Remove only worktrees that you created in this session. Other sessions can work in the same
   repository at the same time.
 - Give each removal as one plain command with a literal absolute path. Do not use loops or shell
