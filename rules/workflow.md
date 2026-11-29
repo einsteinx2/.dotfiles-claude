@@ -19,6 +19,39 @@ and pushes it.
 Skip both steps only when the work touches no file under version control (pure investigation,
 or edits outside a git repo).
 
+## Remove your worktree after its branch is merged
+
+A worktree uses much disk space (build output, submodules), and the space stays used after the
+work lands. Remove each worktree that you created as soon as its branch is merged into the
+target branch (for example `main` or the feature branch), and after any push that the work needs.
+Remove only the worktree. Keep the branch: it uses almost no space, and the user keeps it.
+
+1. Check that the branch is merged: `git -C <main checkout> merge-base --is-ancestor <branch>
+   <target>`. Exit code 0 means merged.
+2. Check that the worktree has no work that is not committed:
+   `git -C <worktree> status --porcelain --ignore-submodules=all`. Changes to generated build
+   output are fine. If other changes or untracked files show, keep the worktree and tell the user.
+3. Leave the worktree (use the main checkout as the directory). If you made the worktree with
+   `EnterWorktree`, leave it with `ExitWorktree` and the `keep` action. Do not use the `remove`
+   action: it also deletes the branch.
+4. Remove the worktree:
+   `git -C <main checkout> worktree remove --force <absolute worktree path>`. The `--force` is
+   necessary when the worktree has a submodule or changes in a submodule. Use it only after the
+   checks above.
+
+Rules:
+
+- Do not delete the branch (`git branch -d` or `-D`), also when it is merged. A skill that
+  makes its own temporary branches (for example `/cr-apply`) still follows its own cleanup steps.
+- This rule replaces the instruction of `/ff-merge` to keep the topic worktree. After
+  `/ff-merge` lands the branch, remove the worktree with the steps above.
+- Remove only worktrees that you created in this session. Other sessions can work in the same
+  repository at the same time.
+- Give each removal as one plain command with a literal absolute path. Do not use loops or shell
+  variables: the safety check blocks removals that it cannot resolve.
+- If the user merges the branch later (not in this session), keep the worktree. Give its path in
+  the final report, so that the user can remove it.
+
 ## Open decisions: apply the recommendation, then list it
 
 Do not stop to ask the user about an open decision or an open question. This applies to a plan,
