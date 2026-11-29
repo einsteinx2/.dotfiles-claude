@@ -50,7 +50,8 @@ The feature branch lives in another worktree, and the user works there at the sa
 
 ### Report
 - State the feature branch, the number of commits landed, and the new tip.
-- Do not delete the topic branch or this worktree. Print the two commands the user can run to
-  remove them:
-  `git worktree remove <this path>` and `git branch -d <topic branch>`.
-- Never push and never open a PR.
+- Keep the topic branch. Do not delete it.
+- Remove this worktree with the steps of "Remove your worktree after its branch is merged" in
+  `~/.claude/rules/workflow.md`. If a project rule requires a push of the feature branch, remove
+  the worktree after that push. If those steps keep the worktree, give its path in the report.
+- Do not push unless a project rule requires it. Never open a PR.
