@@ -55,9 +55,10 @@ value. Use them in each table and in each sentence about an absent value:
 
 - A helper agent with no model and no effort from a source uses the model and the effort of the
   main session.
-- A helper agent with a model from a source, and no effort from a source, uses the effort of
-  the Claude Code settings (the `effortLevel` setting). It does not use the effort that the main
-  session has now. Call this value "the effort of your Claude Code settings".
+- A helper agent with a model from a source, and no effort from a source, uses `medium`. It
+  does not use the effort of the main session, and it does not use the `effortLevel` setting of
+  Claude Code. Exception: an empty effort variable (`""`) changes this fact. Step 1 gives the
+  details.
 - A helper agent with an effort from a source, and no model from a source, uses the model of
   the main session with that effort.
 
@@ -115,7 +116,13 @@ reason:
      `jq`. Each value is "not set".
    - If `jq` reports a parse error, tell the person that `settings.json` is not valid JSON. Stop,
      and change no file.
-   - An empty value (`""`) means "not set".
+   - An empty value (`""`) of the model variable means "not set".
+   - An empty value (`""`) of the effort variable is not the same as an absent variable. With
+     it, a helper agent that has a model and no effort takes its effort from the effort
+     settings of Claude Code (`effortLevel` and `modelSettings`, in each settings file that
+     Claude Code reads). With no such setting, that agent uses `medium`. This skill does not
+     calculate that value. Tell the person. Then treat the value as "not set" in the questions:
+     step 6 names the removal of the key as a change, and step 7 and the reset remove the key.
 3. Check the process environment too: `printenv CLAUDE_CODE_SUBAGENT_MODEL_FORCE CLAUDE_CODE_EFFORT_LEVEL`.
 4. Check the role file:
    - `test -L "<config>/rules/agent-roles.local.md"`. If the file is a link, note it for step 5.
@@ -138,7 +145,8 @@ reason:
      example "`opus` (main session)". If no file gives an effort for such a row, write "same
      as the main session" for the effort.
    - `no setting`: a file gives the model of the row, and no file gives an effort. Write
-     "the effort of your Claude Code settings (no setting)".
+     "`medium` (no setting)". Exception: if the effort variable is empty (`""`), write "from
+     the Claude Code settings (empty effort variable)".
 
    Under the table, print the text "When to delegate" of the role file, or "Claude decides when
    to use helper agents."
@@ -270,7 +278,9 @@ check.
 
 1. Print one plain sentence for each changed value, with the old and the new value. Example:
    "The reviewer now uses `sonnet` instead of the default (`opus`)." Also print one sentence for
-   each value that stays the same, and one sentence for the text "When to delegate".
+   each value that stays the same, and one sentence for the text "When to delegate". If the
+   effort variable is empty now and gets no value, say that the write removes it, and say what
+   a helper agent with a model and no effort then uses (`medium`).
 2. Ask one yes-or-no question: "Write these changes?"
 3. If the answer is not "yes", say that no file changed, and stop.
 
