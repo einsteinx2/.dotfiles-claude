@@ -30,6 +30,17 @@ Rules:
 - An instruction of the user in the conversation changes the values for this session only.
   Change no file for it. Tell the user: "To change this for good, type `/dotfiles-models`."
 
+`/dotfiles-models` can change the role table while your session runs. It then sends the new
+values in a message from another session. If you receive such a message:
+
+- Use its values in place of the role table, for each Agent call from then on.
+- If you doubt a value, read the two files that the message names. In `settings.json`, read
+  only the two variables. An empty cell of the role table takes the value of `settings.json`.
+  If the message and the files differ, use the files.
+- Let each agent that runs finish with its old values. Do not stop it or start it again. You
+  can start an agent again only if it started a moment ago and did almost no work.
+- Send no reply. Continue your work.
+
 ## Delegated implementation work
 
 These rules apply when you give implementation work to subagents. The user decides when you
