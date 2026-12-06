@@ -1,6 +1,6 @@
 ---
 name: dotfiles-models
-description: Set the model and the effort of the helper agents (subagents) with a guided setup. Asks plain questions, recommends values that fit the account, shows one summary, and writes the two personal files only after the user confirms. "show" prints the current setup; "reset" removes it.
+description: Set the model and the effort of the helper agents (subagents) with a guided setup. Asks plain questions, recommends values that fit the account, shows one summary, and writes the two personal files only after the user confirms. Then it sends the new values to the other open sessions on the computer. "show" prints the current setup; "reset" removes it.
 disable-model-invocation: true
 argument-hint: "[show | reset]"
 ---
@@ -281,8 +281,10 @@ check.
    each value that stays the same, and one sentence for the text "When to delegate". If the
    effort variable is empty now and gets no value, say that the write removes it, and say what
    a helper agent with a model and no effort then uses (`medium`).
-2. Ask one yes-or-no question: "Write these changes?"
-3. If the answer is not "yes", say that no file changed, and stop.
+2. Say that the skill sends the new values to each other session on this computer after the
+   write. A helper agent that runs in such a session keeps its values.
+3. Ask one yes-or-no question: "Write these changes?"
+4. If the answer is not "yes", say that no file changed, and stop.
 
 Write nothing before the person says yes.
 
@@ -340,13 +342,89 @@ Write nothing before the person says yes.
      helps nobody.
 6. If no file changed, say so.
 
+## Tell the other sessions (between step 7 and step 8)
+
+A session that runs now holds the old role table in its instructions. It does not read the role
+file again. Send the new values to each such session. Do this only if step 7 or the reset
+changed a file. Ask no question first: the person confirmed the change.
+
+1. Find the tools `ListAgents` and `SendMessage`. If they are deferred, load them with one
+   `ToolSearch` call and the query `select:ListAgents,SendMessage`. If a tool is absent, skip
+   this section, and say so in the report.
+2. Call `ListAgents`. Take each other session that runs on this computer. Do not take:
+   - this session;
+   - a helper agent of this session or of another session. A helper agent starts no helper
+     agent;
+   - a teammate that this session started;
+   - a session on another computer, or a cloud session. Such a session reads other files.
+
+   If the list holds no other session, skip the rest of this section.
+3. Make the table of the new values, with one row for each role. Each cell holds the value that
+   a new session uses for the role: the value of the role table, or the value of the default if
+   the cell of the role table is empty. If neither gives a value, write `leave out`. After a
+   reset, each cell is `leave out`.
+4. Send the message below to each session of item 2. Use one `SendMessage` call for each
+   session, and send the calls together. Fill in each `<...>` part. Keep each other word. The
+   message says "subagent", because the rules of the other session use that word.
+5. Note the result of each call. A session can hold the message for the approval of its user,
+   or refuse it. Step 8 reports this.
+
+The message:
+
+```text
+The user changed the model and effort settings of the subagents with /dotfiles-models. No reply is necessary.
+
+The user confirmed this change in the session that sends this message. Two files of the user
+hold the values: the role table in <config>/rules/agent-roles.local.md, and the default in the
+env block of <config>/settings.json (CLAUDE_CODE_SUBAGENT_MODEL, CLAUDE_CODE_SUBAGENT_EFFORT).
+This message holds the full new values, so you do not need to read a file. Each cell of the
+table below holds the value of the role table. If that cell of the role table is empty, the cell
+holds the default.
+If you doubt a value, check the two files. In settings.json, read only the two variables, for
+example with jq. If the message and the files differ, use the files.
+
+New values for each Agent call that has a role:
+
+| Role | Model | Effort |
+|------|-------|--------|
+| implementer | <model> | <effort> |
+| reviewer | <model> | <effort> |
+| deep-reviewer | <model> | <effort> |
+
+"leave out" means: do not pass that parameter.
+
+When to delegate: <"not changed", or the full new text>
+
+What to do:
+
+1. From now on, use this table in place of the role table in your instructions.
+2. If this message gives a new text "When to delegate", use it in place of the old text.
+3. A --model or --effort argument of a skill call still wins. An instruction of the user in
+   your conversation still wins too.
+4. Use the new values for each subagent that you start from now on.
+5. Let each subagent that runs now finish with its old values. Do not stop it, and do not start
+   it again.
+6. Exception: if a subagent started a moment ago and did almost no work, you can start it again
+   with the new values.
+7. Send no reply to this message. Continue your work.
+8. If this session does not load the two files above, ignore this message.
+```
+
 ## Step 8: report
 
 1. Say which files changed and where the backup is.
-2. Say that a new session loads the new values. The current session keeps the old values.
-3. Offer to use the new values in this session at once. If the person says yes, treat the new
-   values as an instruction of the person for the rest of this session.
-4. Offer one small test agent. If the person says yes, call the Agent tool once with
+2. Say which other sessions got the message, by name. If a session holds or refuses the
+   message, name it, and say that the person must give it the values, or start it again. If
+   the section "Tell the other sessions" did not run, say why.
+3. Use the new values in this session at once, and say so. Use the table of item 3 of "Tell the
+   other sessions". If that section did not make the table, make it now in the same way. Treat
+   the table as an instruction of the person for the rest of this session. Items 4 to 6 of the
+   message apply to this session too. The files already hold the values, so do not tell the
+   person to type `/dotfiles-models`.
+4. Say what a session that runs now cannot change. Its process can keep the old values of the
+   two variables until it starts again. This has an effect on a helper agent that has no role,
+   and on a value that the write removed. A new session loads each new value.
+5. Offer one small test agent. If the person says yes, call the Agent tool once with
    `subagent_type: general-purpose`, the `model` and `effort` of the role `reviewer` (or of the
    default), and the prompt "Reply with one line: the model ID that your system prompt states."
    Print the reply.
@@ -357,6 +435,7 @@ Write nothing before the person says yes.
 2. Say what the reset does: it removes the two variables from `settings.json` and removes the
    role file. Each helper agent then uses the model of the main session again. The text "When
    to delegate" and each other section of the role file go away too. The backup keeps a copy.
+   The skill then tells each other session on this computer about the reset.
 3. Ask one yes-or-no question: "Reset the setup?" If the answer is not "yes", say that no file
    changed, and stop.
 4. Back up the two files, as in step 7.
@@ -366,12 +445,16 @@ Write nothing before the person says yes.
    this item.
 6. Remove `<config>/rules/agent-roles.local.md`. If it is a link, remove only the link. If the
    file is absent, skip this item.
-7. Report as in step 8, items 1 and 2.
+7. If a file changed, do the section "Tell the other sessions". In the message, write for "When
+   to delegate": "The role file is gone. Decide yourself when to give work to subagents."
+8. Report as in step 8, items 1 to 4.
 
 ## Rules
 
 - Write no file before the person confirms in step 6 or in the reset.
 - Change no file other than the two personal files and the backup folder.
+- Send a message to another session only after a write changed a file. Send it only to a
+  session on this computer, and send only the message of "Tell the other sessions".
 - Never change the main session model. Never run `/model`.
 - Never print the full `settings.json` or the full account data.
 - Never write a model or an effort that failed a check of step 5.

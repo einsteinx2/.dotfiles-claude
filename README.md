@@ -111,7 +111,13 @@ some plain questions:
 The skill reads the plan of your account and marks one answer as recommended. If a model can
 cost money outside your plan, the skill warns you and asks for a separate "yes". Then it shows
 one summary. It writes the two files only after you confirm, and it backs up `settings.json`
-first. Start a new session to load the new values.
+first.
+
+A new session loads the new values. The skill also sends them to each other open session on the
+same computer. Such a session uses them for each subagent with a role that it starts after the
+message. A subagent with no role can keep the old default until the session starts again. A
+subagent that runs at that time keeps its values. If you edit the files by hand, no session gets
+a message: tell each open session, or start it again.
 
 - `/dotfiles-models show` prints the current setup and changes no file.
 - `/dotfiles-models reset` removes the setup after you confirm. Each subagent then uses the
