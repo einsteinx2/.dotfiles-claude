@@ -27,6 +27,8 @@ Rules:
   and the effort of the session.
 - After the agents report, print one line: `Agents: <role> on <model>, effort <effort>`. Write
   `default` for a value that you did not pass.
+- An instruction of the user in the conversation changes the values for this session only.
+  Change no file for it. Tell the user: "To change this for good, type `/dotfiles-models`."
 
 ## Delegated implementation work
 
