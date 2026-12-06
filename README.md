@@ -31,12 +31,14 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 | `/ff-merge` | Rebases a topic worktree branch onto its feature branch, then fast-forwards the feature branch. |
 | `/memory-cleanup` | Reviews and cleans the auto-memory folder of the current project. |
 | `/dotfiles-update` | Updates this repo and runs `install.sh`. |
+| `/dotfiles-models` | Sets the model and the effort of the subagents with a guided setup. `show` prints the current setup. `reset` removes it. |
 
 The items depend on each other:
 
 - `workflow.md` uses `/commit` and `/cr`.
 - `/cr` starts the agent `cr-reviewer` (`agents/cr-reviewer.md`).
 - `/cr-apply` reads the report of `/cr-deep`.
+- `/dotfiles-models` writes the role file from `examples/agent-roles.local.md`.
 
 ## Requirements
 
@@ -81,6 +83,40 @@ subagent uses the model of your session. This repo sets no model and no effort.
 
 You can set other values in two personal files. Neither file is part of this repo.
 
+- `~/.claude/settings.json`: a default for all subagents.
+- `~/.claude/rules/agent-roles.local.md`: a role table for the exceptions, and the text that
+  says when Claude gives work to subagents.
+
+If `CLAUDE_CONFIG_DIR` is set, both files are in that folder instead of `~/.claude`.
+
+`agent-roles.md` gives a role to each subagent call:
+
+| Role | Work |
+|------|------|
+| `implementer` | Writes the code for `/cr-apply` or for one work item of a plan. |
+| `reviewer` | Does the short review of `/cr` after each change. |
+| `deep-reviewer` | Does one angle of a `/cr-deep` review. |
+
+### Set the values with `/dotfiles-models`
+
+In Claude Code, type `/dotfiles-models`. The skill shows the current setup. Then it asks you
+some plain questions:
+
+1. Do the subagents use the model of your session, one model for all, or a model for each role?
+2. Which model and which effort do you want?
+3. When does Claude give work to subagents?
+
+The skill reads the plan of your account and marks one answer as recommended. If a model can
+cost money outside your plan, the skill warns you and asks for a separate "yes". Then it shows
+one summary. It writes the two files only after you confirm, and it backs up `settings.json`
+first. Start a new session to load the new values.
+
+- `/dotfiles-models show` prints the current setup and changes no file.
+- `/dotfiles-models reset` removes the setup after you confirm. Each subagent then uses the
+  model of your session again.
+
+### Set the values by hand
+
 **A default for all subagents.** Add the two variables to the `env` block of
 `~/.claude/settings.json`. The effort variable needs Claude Code 2.1.315 or later.
 
@@ -91,15 +127,7 @@ You can set other values in two personal files. Neither file is part of this rep
 }
 ```
 
-**A role table for the exceptions.** `agent-roles.md` gives a role to each subagent call:
-
-| Role | Work |
-|------|------|
-| `implementer` | Writes the code for `/cr-apply` or for one work item of a plan. |
-| `reviewer` | Does the short review of `/cr` after each change. |
-| `deep-reviewer` | Does one angle of a `/cr-deep` review. |
-
-Copy the example, and then edit the table:
+**A role table for the exceptions.** Copy the example, and then edit the table:
 
 ```sh
 cp ~/.dotfiles-claude/examples/agent-roles.local.md ~/.claude/rules/agent-roles.local.md
@@ -108,8 +136,11 @@ cp ~/.dotfiles-claude/examples/agent-roles.local.md ~/.claude/rules/agent-roles.
 An empty cell means "use the default". The file also says when Claude gives work to subagents.
 `install.sh` never changes this file, because the file is not a link into the repo.
 
-For one session, tell Claude in a sentence: "Use Haiku for the reviews in this session." For
-one skill call, add `--model <alias>` or `--effort <level>` to the call, for example
+### Change the values for one session or one call
+
+For one session, tell Claude in a sentence: "Use Haiku for the reviews in this session." The
+sentence changes no file. For one skill call, add `--model <alias>` or `--effort <level>` to
+the call. `/cr`, `/cr-deep`, and `/cr-apply` each accept both arguments, for example
 `/cr --fix --model opus --effort high`. The order is: the skill argument, then your sentence,
 then the role table, then the default for all subagents, then the model of the session.
 

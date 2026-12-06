@@ -718,9 +718,9 @@
 
 <section id="models" data-label="Models">
   <div class="wrap">
-    <p class="src">rules/agent-roles.md</p>
+    <p class="src">rules/agent-roles.md &middot; skills/dotfiles-models/SKILL.md</p>
     <h2>Choose a model and an effort for each role.</h2>
-    <p class="why">When Claude splits a task among subagents, the subagents use most of the tokens. <strong>You set their model separately from the model of your session.</strong> With no setup, each subagent uses the model of your session.</p>
+    <p class="why">When Claude splits a task among subagents, the subagents use most of the tokens. <strong>You set their model separately from the model of your session.</strong> With no setup, each subagent uses the model of your session. To set the values, type <code>/dotfiles-models</code>. The skill asks plain questions and writes the two personal files after you confirm. You can also edit the files by hand.</p>
     <div class="table-scroll">
       <table>
         <thead><tr><th>Scope</th><th>Where you set it</th><th>Example</th></tr></thead>
@@ -784,12 +784,13 @@
 <section id="tools" data-label="Other tools">
   <div class="wrap">
     <p class="src">skills/</p>
-    <h2>Three more skills.</h2>
+    <h2>Four more skills.</h2>
     <p class="why">These support the workflow. You run each one when you need it.</p>
-    <div class="grid g3">
+    <div class="grid g2">
       <div class="card"><h3>/ff-merge</h3><p class="small">Lands a topic worktree on the feature branch it came from. It rebases the topic branch, then fast-forwards the feature branch. On a conflict, it stops and reports. It never makes a merge commit.</p></div>
       <div class="card"><h3>/memory-cleanup</h3><p class="small">Checks each auto-memory of the project against the repo. It repairs the index, merges duplicates, and removes stale entries. You confirm each change that loses information.</p></div>
       <div class="card"><h3>/dotfiles-update</h3><p class="small">Shows the new commits of this repo and the skills and rules that change. After you confirm, it updates the clone and runs <code>install.sh</code>.</p></div>
+      <div class="card"><h3>/dotfiles-models</h3><p class="small">Sets the model and the effort of the subagents with plain questions. It recommends values that fit your plan and warns before a model that can cost extra money. After you confirm one summary, it writes your two personal files.</p></div>
     </div>
   </div>
 </section>
