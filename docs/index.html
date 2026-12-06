@@ -499,7 +499,7 @@
     </div>
     <div class="grid g3 small">
       <div class="card"><h3>Scoped review</h3><p>The rule counts the new commits. If the branch holds earlier work, the review covers only the last N commits, not the whole branch again.</p></div>
-      <div class="card"><h3>No push</h3><p>Claude never pushes and never opens a pull request. You validate the change and push it.</p></div>
+      <div class="card"><h3>No push</h3><p>The workflow never pushes and never opens a pull request. You validate the change and push it.</p></div>
       <div class="card"><h3>No empty runs</h3><p>If the work changes no file under version control, Claude skips both steps.</p></div>
     </div>
   </div>
@@ -640,9 +640,9 @@
   <div class="wrap">
     <p class="src">guardrails</p>
     <h2>You stay in control of what leaves your machine.</h2>
-    <p class="why">The skills rewrite local history. <strong>They never rewrite shared history.</strong></p>
+    <p class="why">The skills rewrite local history. <strong>Only one skill pushes, and only when you ask for it.</strong></p>
     <ul class="guards">
-      <li><b>No push, no pull request</b><span>No skill pushes or opens a pull request. You validate and push.</span></li>
+      <li><b>No push, no pull request</b><span>The workflow never pushes and never opens a pull request. You validate and push. The one exception is <code>/pr-comments</code>: you start it for one pull request, and it pushes its fixes to that branch.</span></li>
       <li><b>No commits on the default branch</b><span><code>/commit</code> creates a branch first.</span></li>
       <li><b>No rewrite of main</b><span>Amends and fixups target only commits after the merge base.</span></li>
       <li><b>Backup before bulk fixes</b><span><code>/cr-apply</code> creates a backup branch, and prints the restore command at the end.</span></li>
@@ -784,9 +784,10 @@
 <section id="tools" data-label="Other tools">
   <div class="wrap">
     <p class="src">skills/</p>
-    <h2>Four more skills.</h2>
+    <h2>Five more skills.</h2>
     <p class="why">These support the workflow. You run each one when you need it.</p>
-    <div class="grid g2">
+    <div class="grid g3">
+      <div class="card"><h3>/pr-comments</h3><p class="small">Addresses the open review comments on a pull request. It checks each comment against the code and fixes the valid ones. Then it pushes, replies to each comment, and resolves each thread. If it folds a fix into a pushed commit of your branch, it makes a backup branch first and pushes with <code>--force-with-lease</code>.</p></div>
       <div class="card"><h3>/ff-merge</h3><p class="small">Lands a topic worktree on the feature branch it came from. It rebases the topic branch, then fast-forwards the feature branch. On a conflict, it stops and reports. It never makes a merge commit.</p></div>
       <div class="card"><h3>/memory-cleanup</h3><p class="small">Checks each auto-memory of the project against the repo. It repairs the index, merges duplicates, and removes stale entries. You confirm each change that loses information.</p></div>
       <div class="card"><h3>/dotfiles-update</h3><p class="small">Shows the new commits of this repo and the skills and rules that change. After you confirm, it updates the clone and runs <code>install.sh</code>.</p></div>
