@@ -15,6 +15,8 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
   reviews it with `/cr --fix`. Claude never pushes and never opens a PR.
 - `writing-style.md`: Claude writes all prose in Simplified Technical English (ASD-STE100).
 - `zsh.md`: shell rules for the Bash tool. They apply only if your login shell is zsh.
+- `agent-roles.md`: each subagent call gets a role. You can set a model and an effort for each
+  role. See [Models and effort for subagents](#models-and-effort-for-subagents).
 
 **Skills.** Type each skill as a slash command in Claude Code, for example `/commit`.
 
@@ -68,6 +70,45 @@ confirm. After you confirm, the update fast-forwards the clone and runs `install
 Claude Code session to load the changes.
 
 `update.sh --check` shows the changes and stops. `update.sh --yes` applies them with no prompt.
+
+## Models and effort for subagents
+
+A subagent is a helper agent that Claude starts for one part of the work. With no setup, each
+subagent uses the model of your session. This repo sets no model and no effort.
+
+You can set other values in two personal files. Neither file is part of this repo.
+
+**A default for all subagents.** Add the two variables to the `env` block of
+`~/.claude/settings.json`. The effort variable needs Claude Code 2.1.315 or later.
+
+```json
+"env": {
+  "CLAUDE_CODE_SUBAGENT_MODEL": "opus",
+  "CLAUDE_CODE_SUBAGENT_EFFORT": "medium"
+}
+```
+
+**A role table for the exceptions.** `agent-roles.md` gives a role to each subagent call:
+
+| Role | Work |
+|------|------|
+| `implementer` | Writes the code for `/cr-apply` or for one work item of a plan. |
+| `reviewer` | Reviews one change in an Agent call. `/cr` is not an Agent call: it uses the model of your session. |
+| `deep-reviewer` | Does one angle of a `/cr-deep` review. |
+
+Copy the example, and then edit the table:
+
+```sh
+cp ~/.dotfiles-claude/examples/agent-roles.local.md ~/.claude/rules/agent-roles.local.md
+```
+
+An empty cell means "use the default". The file also says when Claude gives work to subagents.
+`install.sh` never changes this file, because the file is not a link into the repo.
+
+For one session, tell Claude in a sentence: "Use Haiku for the reviews in this session." For
+one skill call, add `--model <alias>` or `--effort <level>` to the call. The order is: the skill
+argument, then your sentence, then the role table, then the default for all subagents, then the
+model of the session.
 
 ## What install.sh does
 

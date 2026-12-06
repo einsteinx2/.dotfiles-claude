@@ -716,10 +716,35 @@
   </div>
 </section>
 
+<section id="models" data-label="Models">
+  <div class="wrap">
+    <p class="src">rules/agent-roles.md</p>
+    <h2>Choose a model and an effort for each role.</h2>
+    <p class="why">When Claude splits a task among subagents, the subagents use most of the tokens. <strong>You set their model separately from the model of your session.</strong> With no setup, each subagent uses the model of your session.</p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Scope</th><th>Where you set it</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><th>One skill call</th><td>An argument of the skill</td><td><code>/cr-deep --model opus</code></td></tr>
+          <tr><th>One session</th><td>A sentence in the conversation</td><td>"Use Haiku for the reviews in this session."</td></tr>
+          <tr><th>One role, always</th><td>The role table in <code>~/.claude/rules/agent-roles.local.md</code></td><td><code>deep-reviewer</code>: <code>opus</code>, <code>high</code></td></tr>
+          <tr><th>All subagents, always</th><td>Two variables in <code>~/.claude/settings.json</code></td><td><code>CLAUDE_CODE_SUBAGENT_MODEL</code>, <code>CLAUDE_CODE_SUBAGENT_EFFORT</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="grid g3 small">
+      <div class="card"><h3>implementer</h3><p>Writes the code for <code>/cr-apply</code> or for one work item of a plan.</p></div>
+      <div class="card"><h3>reviewer</h3><p>Reviews one change in an Agent call. <code>/cr</code> runs in a fork and uses the model of your session.</p></div>
+      <div class="card"><h3>deep-reviewer</h3><p>Does one angle of a <code>/cr-deep</code> review.</p></div>
+    </div>
+    <p class="callout small">The first row that gives a value wins. This repo holds no model name. Both files are personal, and <code>install.sh</code> never changes them.</p>
+  </div>
+</section>
+
 <section id="rules" data-label="Rules">
   <div class="wrap">
     <p class="src">rules/</p>
-    <h2>Three rules load in every session.</h2>
+    <h2>Four rules load in every session.</h2>
     <p class="why">Claude Code loads each file in <code>~/.claude/rules/</code> in every project. They add to your own <code>CLAUDE.md</code>. They do not replace it.</p>
     <div class="grid g3">
       <div class="card">
@@ -743,6 +768,10 @@
       <div class="card">
         <h3>zsh.md</h3>
         <p class="small">Shell rules so that commands work the first time in zsh: quoted globs, no bash-only syntax. They apply only if your login shell is zsh.</p>
+      </div>
+      <div class="card">
+        <h3>agent-roles.md</h3>
+        <p class="small">Gives a role to each subagent call. Your personal role table sets a model and an effort for each role.</p>
       </div>
       <div class="card">
         <h3>This page</h3>
