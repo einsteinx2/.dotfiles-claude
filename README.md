@@ -12,7 +12,7 @@ item into `~/.claude`. Your own `CLAUDE.md`, skills, rules, and agents stay in p
 The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 
 - `workflow.md`: after each change that you ask for, Claude commits the work with `/commit` and
-  reviews it with `/cr --fix`. Claude never pushes and never opens a PR.
+  reviews it with `/cr --fix`. The workflow never pushes and never opens a PR.
 - `writing-style.md`: Claude writes all prose in Simplified Technical English (ASD-STE100).
 - `zsh.md`: shell rules for the Bash tool. They apply only if your login shell is zsh.
 - `agent-roles.md`: each subagent call gets a role. You can set a model and an effort for each
@@ -28,6 +28,7 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 | `/cr` | Starts one agent that reviews the current branch in one pass. `--fix` applies the fixes. `--model` and `--effort` set the model and the effort of the reviewer. |
 | `/cr-deep` | Reviews the current branch with several parallel agents and writes a report file. `--model` and `--effort` set the model and the effort of the review agents. |
 | `/cr-apply` | Applies the findings of a `/cr-deep` report. `--model` and `--effort` set the model and the effort of the fix agents. |
+| `/pr-comments` | Addresses the open review comments on a pull request. It fixes the valid comments, pushes the fixes, replies to each comment, and resolves each thread. It is the only skill that pushes, and only to the pull request that you start it on. |
 | `/ff-merge` | Rebases a topic worktree branch onto its feature branch, then fast-forwards the feature branch. |
 | `/memory-cleanup` | Reviews and cleans the auto-memory folder of the current project. |
 | `/dotfiles-update` | Updates this repo and runs `install.sh`. |
@@ -38,6 +39,7 @@ The items depend on each other:
 - `workflow.md` uses `/commit` and `/cr`.
 - `/cr` starts the agent `cr-reviewer` (`agents/cr-reviewer.md`).
 - `/cr-apply` reads the report of `/cr-deep`.
+- `/pr-comments` uses `/commit` and `/cr`.
 - `/dotfiles-models` writes the role file from `examples/agent-roles.local.md`.
 
 ## Requirements
