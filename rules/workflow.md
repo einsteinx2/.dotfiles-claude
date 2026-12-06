@@ -19,6 +19,8 @@ and pushes it.
 Skip both steps only when the work touches no file under version control (pure investigation,
 or edits outside a git repo).
 
+If you are a subagent and your brief gives commit and review instructions, follow the brief.
+
 ## Remove your worktree after its branch is merged
 
 A worktree uses much disk space (build output, submodules), and the space stays used after the
