@@ -16,7 +16,9 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 - `writing-style.md`: Claude writes all prose in Simplified Technical English (ASD-STE100).
 - `zsh.md`: shell rules for the Bash tool. They apply only if your login shell is zsh.
 - `agent-roles.md`: each subagent call gets a role. You can set a model and an effort for each
-  role. See [Models and effort for subagents](#models-and-effort-for-subagents).
+  role. The rule also says how Claude gives implementation work to subagents: one bounded piece
+  of work for each agent, and the review stays in the main session. See
+  [Models and effort for subagents](#models-and-effort-for-subagents).
 
 **Skills.** Type each skill as a slash command in Claude Code, for example `/commit`.
 

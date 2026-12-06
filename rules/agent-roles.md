@@ -27,3 +27,19 @@ Rules:
   and the effort of the session.
 - After the agents report, print one line: `Agents: <role> on <model>, effort <effort>`. Write
   `default` for a value that you did not pass.
+
+## Delegated implementation work
+
+These rules apply when you give implementation work to subagents. The user decides when you
+delegate, with an instruction or with a personal rule. If no instruction or rule applies, decide
+yourself. A skill that starts its own agents, for example `/cr-apply`, follows its own steps
+instead of these rules.
+
+- Give the role `implementer` to each such Agent call.
+- Give each agent one bounded piece of work. Give each agent its own worktree if two agents can
+  write at the same time.
+- Tell each agent to commit its work with `/commit` and not to run `/cr`. Run `/cr --fix`
+  yourself after you integrate the work.
+- Ask each agent for a short final report: the branch, the commits, the checks with their
+  results, and the open problems.
+- Keep the integration, the decisions, and the final report in the main session.
