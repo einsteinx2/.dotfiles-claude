@@ -26,8 +26,8 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 |-------|--------------|
 | `/commit` | Splits the uncommitted work into logical, self-contained commits. |
 | `/cr` | Starts one agent that reviews the current branch in one pass. `--fix` applies the fixes. `--model` and `--effort` set the model and the effort of the reviewer. |
-| `/cr-deep` | Reviews the current branch with several parallel agents and writes a report file. |
-| `/cr-apply` | Applies the findings of a `/cr-deep` report. |
+| `/cr-deep` | Reviews the current branch with several parallel agents and writes a report file. `--model` and `--effort` set the model and the effort of the review agents. |
+| `/cr-apply` | Applies the findings of a `/cr-deep` report. `--model` and `--effort` set the model and the effort of the fix agents. |
 | `/ff-merge` | Rebases a topic worktree branch onto its feature branch, then fast-forwards the feature branch. |
 | `/memory-cleanup` | Reviews and cleans the auto-memory folder of the current project. |
 | `/dotfiles-update` | Updates this repo and runs `install.sh`. |
@@ -114,7 +114,8 @@ one skill call, add `--model <alias>` or `--effort <level>` to the call, for exa
 then the role table, then the default for all subagents, then the model of the session.
 
 Each `/cr` report starts with a line `Reviewer: <model>, effort <effort>`. The line shows the
-values that the reviewer used.
+values that the reviewer used. `/cr-deep` and `/cr-apply` print a line
+`Agents: <role> on <model>, effort <effort>` with the values that they passed to their agents.
 
 ## What install.sh does
 
