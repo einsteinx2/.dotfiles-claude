@@ -495,7 +495,7 @@
     <div class="legend">
       <span style="--c: var(--ink)">you</span>
       <span style="--c: var(--blue)">main Claude session</span>
-      <span style="--c: var(--teal)">forked review context</span>
+      <span style="--c: var(--teal)">review agent in a fresh context</span>
     </div>
     <div class="grid g3 small">
       <div class="card"><h3>Scoped review</h3><p>The rule counts the new commits. If the branch holds earlier work, the review covers only the last N commits, not the whole branch again.</p></div>
@@ -571,7 +571,7 @@
 
 <section id="review" data-label="/cr --fix">
   <div class="wrap">
-    <p class="src">skills/cr/SKILL.md</p>
+    <p class="src">skills/cr/SKILL.md &middot; agents/cr-reviewer.md</p>
     <h2>A fresh agent reviews the commits and fixes them.</h2>
     <p class="why">The writer of the code is <strong>its weakest reviewer</strong>. A reader with no memory of the work reads the code as it is, not as it was meant to be.</p>
     <div class="contexts">
@@ -580,7 +580,7 @@
         <p class="small muted">It knows the intent, the failed attempts, and the shortcuts it took. It reads its own code with those assumptions.</p>
       </div>
       <div class="ctx fork">
-        <h3>Review <span class="tag">context: fork</span></h3>
+        <h3>Review <span class="tag">separate agent</span></h3>
         <p class="small muted">It starts clean and reads only the diff and the repo. It looks for bugs, security problems, broken edge cases, and regressions.</p>
       </div>
     </div>
@@ -662,7 +662,7 @@
         <thead><tr><th></th><th><code>/cr --fix</code></th><th><code>/cr-deep</code> + <code>/cr-apply</code></th></tr></thead>
         <tbody>
           <tr><th>Start</th><td>Automatic, after each change</td><td>You run it</td></tr>
-          <tr><th>Reviewers</th><td>One agent in a forked context</td><td>Several agents in parallel, one for each angle</td></tr>
+          <tr><th>Reviewers</th><td>One agent in a fresh context</td><td>Several agents in parallel, one for each angle</td></tr>
           <tr><th>Depth</th><td>Medium, by default</td><td>High, by default</td></tr>
           <tr><th>Speed</th><td>Fast</td><td>Much slower</td></tr>
           <tr><th>Output</th><td>Fixes, then a report in the chat</td><td>A report file, then fixes in a separate session</td></tr>
@@ -725,7 +725,7 @@
       <table>
         <thead><tr><th>Scope</th><th>Where you set it</th><th>Example</th></tr></thead>
         <tbody>
-          <tr><th>One skill call</th><td>An argument of the skill</td><td><code>/cr-deep --model opus</code></td></tr>
+          <tr><th>One skill call</th><td>An argument of the skill</td><td><code>/cr --fix --model opus --effort high</code></td></tr>
           <tr><th>One session</th><td>A sentence in the conversation</td><td>"Use Haiku for the reviews in this session."</td></tr>
           <tr><th>One role, always</th><td>The role table in <code>~/.claude/rules/agent-roles.local.md</code></td><td><code>deep-reviewer</code>: <code>opus</code>, <code>high</code></td></tr>
           <tr><th>All subagents, always</th><td>Two variables in <code>~/.claude/settings.json</code></td><td><code>CLAUDE_CODE_SUBAGENT_MODEL</code>, <code>CLAUDE_CODE_SUBAGENT_EFFORT</code></td></tr>
@@ -734,7 +734,7 @@
     </div>
     <div class="grid g3 small">
       <div class="card"><h3>implementer</h3><p>Writes the code for <code>/cr-apply</code> or for one work item of a plan.</p></div>
-      <div class="card"><h3>reviewer</h3><p>Reviews one change in an Agent call. <code>/cr</code> runs in a fork and uses the model of your session.</p></div>
+      <div class="card"><h3>reviewer</h3><p>Does the short review of <code>/cr</code> after each change.</p></div>
       <div class="card"><h3>deep-reviewer</h3><p>Does one angle of a <code>/cr-deep</code> review.</p></div>
     </div>
     <p class="callout small">The first row that gives a value wins. This repo holds no model name. Both files are personal, and <code>install.sh</code> never changes them.</p>

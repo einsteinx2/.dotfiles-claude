@@ -5,11 +5,10 @@ A role names a kind of work that a subagent does. Give a role to each Agent call
 | Role | Agent calls |
 |------|-------------|
 | `implementer` | Each agent of `/cr-apply`. Each agent that does a work item of a plan. |
-| `reviewer` | Each agent that reviews one change, for example the work of an `implementer`. |
+| `reviewer` | The one agent of `/cr`. |
 | `deep-reviewer` | Each review agent of `/cr-deep`. |
 
-An Agent call that does other work, for example a search, has no role. `/cr` is not an Agent
-call. It runs as a forked skill and always uses the model and the effort of the session.
+An Agent call that does other work, for example a search, has no role.
 
 Before each Agent call that has a role, find the model and the effort for the call. Find each
 of the two separately. Use the first source that gives a value:

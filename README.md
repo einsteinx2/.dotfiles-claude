@@ -23,7 +23,7 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 | Skill | What it does |
 |-------|--------------|
 | `/commit` | Splits the uncommitted work into logical, self-contained commits. |
-| `/cr` | Reviews the current branch in one pass. `--fix` applies the fixes. |
+| `/cr` | Starts one agent that reviews the current branch in one pass. `--fix` applies the fixes. `--model` and `--effort` set the model and the effort of the reviewer. |
 | `/cr-deep` | Reviews the current branch with several parallel agents and writes a report file. |
 | `/cr-apply` | Applies the findings of a `/cr-deep` report. |
 | `/ff-merge` | Rebases a topic worktree branch onto its feature branch, then fast-forwards the feature branch. |
@@ -33,6 +33,7 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 The items depend on each other:
 
 - `workflow.md` uses `/commit` and `/cr`.
+- `/cr` starts the agent `cr-reviewer` (`agents/cr-reviewer.md`).
 - `/cr-apply` reads the report of `/cr-deep`.
 
 ## Requirements
@@ -93,7 +94,7 @@ You can set other values in two personal files. Neither file is part of this rep
 | Role | Work |
 |------|------|
 | `implementer` | Writes the code for `/cr-apply` or for one work item of a plan. |
-| `reviewer` | Reviews one change in an Agent call. `/cr` is not an Agent call: it uses the model of your session. |
+| `reviewer` | Does the short review of `/cr` after each change. |
 | `deep-reviewer` | Does one angle of a `/cr-deep` review. |
 
 Copy the example, and then edit the table:
@@ -106,9 +107,12 @@ An empty cell means "use the default". The file also says when Claude gives work
 `install.sh` never changes this file, because the file is not a link into the repo.
 
 For one session, tell Claude in a sentence: "Use Haiku for the reviews in this session." For
-one skill call, add `--model <alias>` or `--effort <level>` to the call. The order is: the skill
-argument, then your sentence, then the role table, then the default for all subagents, then the
-model of the session.
+one skill call, add `--model <alias>` or `--effort <level>` to the call, for example
+`/cr --fix --model opus --effort high`. The order is: the skill argument, then your sentence,
+then the role table, then the default for all subagents, then the model of the session.
+
+Each `/cr` report starts with a line `Reviewer: <model>, effort <effort>`. The line shows the
+values that the reviewer used.
 
 ## What install.sh does
 
