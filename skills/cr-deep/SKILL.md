@@ -1,7 +1,8 @@
 ---
 name: cr-deep
-description: Thorough multi-agent code review of the current branch + uncommitted changes. Explicitly spawns specialized parallel reviewers for different angles. By default it applies NO fixes and saves a full-detail markdown report to the repo (uncommitted); pass --fix to apply fixes. Useful when running on Opus.
+description: Thorough multi-agent code review of the current branch + uncommitted changes. Explicitly spawns specialized parallel reviewers for different angles. By default it applies NO fixes and saves a full-detail markdown report to the repo (uncommitted); pass --fix to apply fixes. Pass --model / --effort to set the model and the effort of the review agents (role deep-reviewer).
 disable-model-invocation: true
+argument-hint: "[--fix] [--model <alias>] [--effort <level>] [scope]"
 ---
 
 You are performing a **thorough multi-agent code review**. You are the **orchestrator**. You run in the main session and dispatch the review agents from it.
@@ -17,6 +18,20 @@ You are performing a **thorough multi-agent code review**. You are the **orchest
   - Code duplication / dead code
 - After the parallel agents return, synthesize the findings, deduplicate, and rank by severity/confidence.
 - Do not skip the multi-agent fan-out — the point of this skill is thorough parallel coverage.
+
+### Model and effort of the review agents
+Each angle agent has the role `deep-reviewer`. Before the fan-out, find the model and the effort for this role. Find each of the two separately. Use the first source that gives a value:
+
+1. `--model <alias>` or `--effort <level>` in the arguments of this skill call.
+2. An instruction of the user in this conversation.
+3. The row `deep-reviewer` of the role table of the user, if your instructions hold a role table.
+4. No value.
+
+Rules:
+- Start each angle agent with the Agent tool and `subagent_type: general-purpose`. Never use `subagent_type: "fork"`.
+- Pass the values as the `model` and `effort` parameters on each angle agent. Pass a parameter only if a source gave a value.
+- Remove `--model` and `--effort` with their values from the arguments before you read the scope.
+- Write the line `Agents: deep-reviewer on <model>, effort <effort>` in the metadata header of the report file and in the final message. Write `default` for a value that you did not pass. Use only this line format for the model and the effort of the agents.
 
 ### Scope
 Review:
@@ -39,10 +54,10 @@ The report file must preserve every sub-agent's findings in full:
 - Deduplication means collapsing identical findings only; when merging duplicates, keep the most detailed writeup.
 - Each finding must retain: severity, confidence, `file:line` references, description, evidence/reasoning, and a suggested fix.
 - The report holds no open decision. If the fix of a finding is a product, design, or naming choice, choose the option you recommend and write it as the suggested fix. Add a line `- **Decision:** <the choice>. Rejected: <each option not taken, with its reason in a few words>.` If no option is clearly best, or the options differ in large scope (days of work, a different design), choose the smaller, safe option and say so in the line.
-- Suggested structure: metadata header (branch, commits reviewed, date, review angles/agents spawned), a summary table of counts by severity, a `## Decisions` section (one numbered entry per `Decision` line: the finding ID, the choice in bold, and `Rejected:` with the options not taken; the smaller, safe options first), then all findings grouped by severity, each written out in full detail.
+- Suggested structure: metadata header (branch, commits reviewed, date, review angles/agents spawned, the `Agents:` line), a summary table of counts by severity, a `## Decisions` section (one numbered entry per `Decision` line: the finding ID, the choice in bold, and `Rejected:` with the options not taken; the smaller, safe options first), then all findings grouped by severity, each written out in full detail.
 
 ### Final message (report-only mode)
-Your final message must be **only** a short summary, the file path, and the decisions: severity counts, the report file path, this explicit statement:
+Your final message must be **only** a short summary, the file path, and the decisions: severity counts, the `Agents:` line, the report file path, this explicit statement:
 
 > Report saved to `<path>`. Per this skill's contract, no fixes were applied and none should be applied by this session — fixes are handled in a separate validation session.
 
@@ -81,10 +96,11 @@ Your final message is a short summary. It holds, in this order:
 3. **Important** — anything particularly important, one line each: a safety invariant, a behavior change, a problem left open, a bug outside the diff. Write "None" if nothing applies.
 4. **Still to run** — a test that the review added, a build. Write "None" if nothing applies.
 5. **Report file** — the path of the report file.
+6. **Agents** — the `Agents:` line.
 
 Leave out the full finding detail, the checks that passed, and style notes. If the user asks for the full detail, point to the report file. Do not ask the user about any item. End the final message with a `## Decisions I made for you` section: one numbered entry per choice you applied (the finding ID, the choice in bold, and `Rejected:` with each option not taken, the smaller, safe options of large-scope choices first and marked), and each finding not fixed as a decision to leave it for later.
 
-### Effort
-Default to high thoroughness. Respect any explicit effort level the user provided.
+### Depth
+Default to high thoroughness: cover each angle in full. Respect any explicit depth of review that the user asks for. This section is about the depth of the review. It does not set the `effort` parameter of the angle agents; the section "Model and effort of the review agents" sets that parameter.
 
 Start by inspecting git status and the relevant diff, then launch the parallel review agents.

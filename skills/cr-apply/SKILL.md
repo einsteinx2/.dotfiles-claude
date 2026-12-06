@@ -1,8 +1,8 @@
 ---
 name: cr-apply
-description: Validate and apply the findings from a /cr-deep report file. Groups findings by code area, runs the groups in sequence with 1 to 5 isolated agents per group (parallel agents only for findings in disjoint files, no nested agents), amends fixes into the branch commit that introduced the defect, and marks each finding fixed or skipped in the report. Pass the report path; defaults to the newest code-review-*.md at the repo root.
+description: Validate and apply the findings from a /cr-deep report file. Groups findings by code area, runs the groups in sequence with 1 to 5 isolated agents per group (parallel agents only for findings in disjoint files, no nested agents), amends fixes into the branch commit that introduced the defect, and marks each finding fixed or skipped in the report. Pass the report path; defaults to the newest code-review-*.md at the repo root. Pass --model / --effort to set the model and the effort of the fix agents (role implementer).
 disable-model-invocation: true
-argument-hint: [report-path] [--group <name>]
+argument-hint: "[report-path] [--group <name>] [--model <alias>] [--effort <level>]"
 ---
 
 Apply the findings from a `/cr-deep` report. You are the **orchestrator**. You run in the main
@@ -13,9 +13,20 @@ Arguments: `$ARGUMENTS`
 
 ### Input
 
-- The first argument is the report path. If there is none, use the newest `code-review-*.md`
-  at the repo root.
+- The first argument that is not an option and not the value of an option is the report path.
+  The values of `--group`, `--model`, and `--effort` are not the report path. If there is no
+  report path, use the newest `code-review-*.md` at the repo root.
 - `--group <name>` runs one named group and then stops.
+- `--model <alias>` and `--effort <level>` set the model and the effort of the agents. Each
+  agent has the role `implementer`. Before the first group, find the model and the effort for
+  this role once. Find each of the two separately. Use the first source that gives a value:
+  1. `--model` or `--effort` in the arguments.
+  2. An instruction of the user in this conversation.
+  3. The row `implementer` of the role table of the user, if your instructions hold a role
+     table.
+  4. No value.
+
+  Use these values for each Agent call of this run.
 - Refuse to run on the default branch (`main` or `master`).
 - Refuse if `git status --porcelain` shows staged or unstaged changes to tracked files.
   Untracked files are fine.
@@ -93,6 +104,9 @@ The `Slices` column of the group sets the mode:
 - One slice: run the group in **single mode**.
 - Two or more slices: run the group in **slice mode**.
 
+Pass `model` and `effort` on an Agent call only if a source in "Input" gave a value. Never use
+`subagent_type: "fork"`: a fork ignores the `model` and `effort` parameters.
+
 Each agent prompt must carry:
 
 - the report path, as an absolute path,
@@ -103,8 +117,9 @@ Each agent prompt must carry:
 
 #### Single mode
 
-Call the Agent tool **once** with `subagent_type: general-purpose`. The agent works in the main
-checkout and rebases the branch itself. Wait for it to finish.
+Call the Agent tool **once** with `subagent_type: general-purpose`. Pass the `model` and `effort`
+parameters of the role `implementer` (see "Input"). The agent works in the main checkout and
+rebases the branch itself. Wait for it to finish.
 
 #### Slice mode
 
@@ -114,7 +129,8 @@ Thus each slice agent works in its own git worktree, and no slice agent rebases.
 1. Record `GROUP_BASE=$(git rev-parse HEAD)`.
 2. Create one worktree for each slice, from the repo root:
    `git worktree add -b cr-apply/g<N>-s<K> .claude/worktrees/cr-apply-g<N>-s<K> HEAD`
-3. Call the Agent tool once for each slice, with `subagent_type: general-purpose`. Send all
+3. Call the Agent tool once for each slice, with `subagent_type: general-purpose`. Pass the
+   `model` and `effort` parameters of the role `implementer` (see "Input"). Send all
    calls of the group in one message, so the agents run at the same time. Add the absolute path
    of the worktree of the slice to each prompt.
 4. Wait until all agents of the group finish. Do not integrate a slice before that.
@@ -232,13 +248,15 @@ Replace `<WORKTREE>` with the absolute path of the worktree of the slice.
 
 ### Final summary
 
-When no `open` group remains, report:
+When no `open` group remains, or when a `--group` run finishes its group, report:
 
 - counts per status: fixed, skipped, n/a, failed,
 - the amended commits and the new top-of-branch commits,
 - `git rev-list --count <MERGE_BASE>..HEAD` at the start and at the end,
 - the backup branch name, and the command to restore it:
   `git reset --hard <backup-branch>`,
+- one line `Agents: implementer on <model>, effort <effort>`. Write `default` for a value that
+  you did not pass. Use only this line format for the model and the effort of the agents,
 - a `## Decisions I made for you` section, last: every decision entry of every agent, in group
   order, with the marked smaller, safe options first, and each `skipped` finding as a decision
   to leave it for later. Do not ask the user about any of them.
