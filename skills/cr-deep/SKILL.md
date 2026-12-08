@@ -56,14 +56,26 @@ The report file must preserve every sub-agent's findings in full:
 - The report holds no open decision. If the fix of a finding is a product, design, or naming choice, choose the option you recommend and write it as the suggested fix. Add a line `- **Decision:** <the choice>. Rejected: <each option not taken, with its reason in a few words>.` If no option is clearly best, or the options differ in large scope (days of work, a different design), choose the smaller, safe option and say so in the line.
 - Suggested structure: metadata header (branch, commits reviewed, date, review angles/agents spawned, the `Agents:` line), a summary table of counts by severity, a `## Decisions` section (one numbered entry per `Decision` line: the finding ID, the choice in bold, and `Rejected:` with the options not taken; the smaller, safe options first), then all findings grouped by severity, each written out in full detail.
 
+### Overview of the important findings
+Each final message holds an overview, directly after the severity counts. The overview lets the user know what the review found without a read of the report file.
+
+- Write prose, not a list of findings. Write one paragraph for a small review, and up to three paragraphs for a review with many findings.
+- Cover only the findings that matter most: the highest severities, and each finding that affects safety, money, data, or user-visible behavior.
+- Group related findings into themes. Name the area of the code and the kind of problem, for example "three race conditions in the sync queue". Give a finding ID only for a finding that the user must know by itself.
+- State in one sentence what the remaining findings are, for example "The other 60 findings are minor: dead code, duplicated helpers, and missing edge-case checks."
+- If the review found no important finding, say so in one sentence.
+- In fix mode, say for each theme whether the fixes closed it or it stays open. Leave the detail of each fix to the **Fixes** item, and each open problem to the **Important** item.
+
+The overview is for the final message only. It does not replace or shorten any finding in the report file.
+
 ### Final message (report-only mode)
-Your final message must be **only** a short summary, the file path, and the decisions: severity counts, the `Agents:` line, the report file path, this explicit statement:
+Your final message must be **only** a short summary, the file path, and the decisions. It holds, in this order: the severity counts, the overview of the important findings, the `Agents:` line, the report file path, this explicit statement:
 
 > Report saved to `<path>`. Per this skill's contract, no fixes were applied and none should be applied by this session — fixes are handled in a separate validation session.
 
 and then a `## Decisions I made for you` section with the entries of the report's `## Decisions` section (the finding ID, the choice in bold, and `Rejected:` with the options not taken). Write "None" if the report has no decision.
 
-Do not echo the other findings into the chat, and do not suggest or begin any fixes.
+Apart from the overview and the decisions, do not echo the findings into the chat. Do not suggest or begin any fixes.
 
 ### Fix behavior (only when --fix is explicitly present)
 - Write the report file first (same requirements as above), then apply the fixes yourself.
@@ -91,12 +103,13 @@ The report file carries the full finding detail. Before you write the final mess
 
 Your final message is a short summary. It holds, in this order:
 
-1. **Commits** — the commits after the amends, and the new commits.
-2. **Fixes** — the count of fixes, with one line for each fix that matters (a bug, a safety or money point, a behavior change).
-3. **Important** — anything particularly important, one line each: a safety invariant, a behavior change, a problem left open, a bug outside the diff. Write "None" if nothing applies.
-4. **Still to run** — a test that the review added, a build. Write "None" if nothing applies.
-5. **Report file** — the path of the report file.
-6. **Agents** — the `Agents:` line.
+1. **Findings** — the severity counts, then the overview of the important findings.
+2. **Commits** — the commits after the amends, and the new commits.
+3. **Fixes** — the count of fixes, with one line for each fix that matters (a bug, a safety or money point, a behavior change).
+4. **Important** — anything particularly important, one line each: a safety invariant, a behavior change, a problem left open, a bug outside the diff. Write "None" if nothing applies.
+5. **Still to run** — a test that the review added, a build. Write "None" if nothing applies.
+6. **Report file** — the path of the report file.
+7. **Agents** — the `Agents:` line.
 
 Leave out the full finding detail, the checks that passed, and style notes. If the user asks for the full detail, point to the report file. Do not ask the user about any item. End the final message with a `## Decisions I made for you` section: one numbered entry per choice you applied (the finding ID, the choice in bold, and `Rejected:` with each option not taken, the smaller, safe options of large-scope choices first and marked), and each finding not fixed as a decision to leave it for later.
 
