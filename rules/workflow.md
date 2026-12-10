@@ -21,6 +21,21 @@ or edits outside a git repo).
 
 If you are a subagent and your brief gives commit and review instructions, follow the brief.
 
+## Auto-fix on each PR
+
+Each time you open a PR, turn on Auto-fix for it at once. Do not ask the user first.
+
+1. Call `mcp__ccd_pr__get_status` to read the PR that the session is bound to.
+2. If the session is not bound to the new PR, bind it with `mcp__ccd_pr__bind_pr` and the PR URL.
+   Then call `mcp__ccd_pr__get_status` again.
+3. Call `mcp__ccd_pr__set_monitor` with `auto_fix: true` and the `url` that `get_status` reports.
+4. In the report, say that Auto-fix is on.
+
+Skip Auto-fix if the session has no `mcp__ccd_pr__*` tools (the session does not run in the
+Claude desktop app), if `get_status` shows a `policy`, or if the app refuses the call. The app
+accepts Auto-fix only for a PR that the user's GitHub account opened, on a repository that the
+account can push to. If you skip Auto-fix, say in the report that it is off, and why.
+
 ## Remove your worktree after its branch is merged
 
 A worktree uses much disk space (build output, submodules), and the space stays used after the
