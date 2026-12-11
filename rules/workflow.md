@@ -47,11 +47,13 @@ not ask again before each one. The approval covers only this case:
   as later work of this session, ask first.
 - The push is a plain push, or a lease force push (`--force-with-lease --force-if-includes`)
   after a rebase or an amend of the commits of that branch. If other people or sessions also
-  push to the head branch (for example a batch branch), ask before a lease force push.
+  push to the head branch (for example a batch branch), a lease force push must carry only CI
+  fixes. Else ask first.
 
 The approval ends when the PR merges or closes, when the user turns Auto-fix off, or when the
 user says to stop. Still ask before each other action outside the repository: a push to
-another branch, a rebase of a shared branch (for example a batch branch), a merge, or a new PR.
+another branch, a rebase of a shared branch onto a moved base with no CI failure, a merge, or a
+new PR. A check that fails only because the base moved is not such a CI failure.
 If a permission check or a hook refuses the push, stop and tell the user. Do not work around it.
 After each push, tell the user what changed and why.
 
