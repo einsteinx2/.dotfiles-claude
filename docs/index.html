@@ -642,7 +642,7 @@
     <h2>You stay in control of what leaves your machine.</h2>
     <p class="why">The skills rewrite local history. <strong>Only one skill pushes, and only when you ask for it.</strong></p>
     <ul class="guards">
-      <li><b>No push, no pull request</b><span>The workflow never pushes and never opens a pull request on its own. You validate and push. There are two exceptions. <code>/pr-comments</code>: you start it for one pull request, and it pushes its fixes to that branch. Auto-fix: after you ask for a pull request, Claude pushes the fixes for its CI failures, merge conflicts, and review comments to that branch, until the pull request merges or closes.</span></li>
+      <li><b>No push, no pull request</b><span>The workflow never pushes and never opens a pull request on its own. You validate and push. There is one exception. <code>/pr-comments</code>: you start it for one pull request, and it pushes its fixes to that branch.</span></li>
       <li><b>No commits on the default branch</b><span><code>/commit</code> creates a branch first.</span></li>
       <li><b>No rewrite of main</b><span>Amends and fixups target only commits after the merge base.</span></li>
       <li><b>Backup before bulk fixes</b><span><code>/cr-apply</code> creates a backup branch, and prints the restore command at the end.</span></li>
@@ -750,7 +750,7 @@
     <div class="grid g3">
       <div class="card">
         <h3>workflow.md</h3>
-        <p class="small">Runs <code>/commit</code> and <code>/cr --fix</code> after each change. Never pushes on its own. Turns on Auto-fix for each PR that it opens, and pushes the fixes for that PR.</p>
+        <p class="small">Runs <code>/commit</code> and <code>/cr --fix</code> after each change. Never pushes on its own.</p>
       </div>
       <div class="card" style="grid-row: span 2">
         <h3>writing-style.md</h3>

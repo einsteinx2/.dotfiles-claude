@@ -14,48 +14,12 @@ Finish each change that the user asks for with the two steps below.
      Without this, `/cr` reviews everything already landed on the branch again.
 
 Then stop and report what landed. Never push and never open a PR. The user validates the change
-and pushes it. After the user asks for a PR, "Auto-fix on each PR" applies.
+and pushes it.
 
 Skip both steps only when the work touches no file under version control (pure investigation,
 or edits outside a git repo).
 
 If you are a subagent and your brief gives commit and review instructions, follow the brief.
-
-## Auto-fix on each PR
-
-Each time you open a PR, turn on Auto-fix for it at once. Do not ask the user first.
-
-1. Call `mcp__ccd_pr__get_status` to read the PR that the session is bound to.
-2. If the session is not bound to the new PR, bind it with `mcp__ccd_pr__bind_pr` and the PR URL.
-   Then call `mcp__ccd_pr__get_status` again.
-3. Call `mcp__ccd_pr__set_monitor` with `auto_fix: true` and the `url` that `get_status` reports.
-4. In the report, say that Auto-fix is on.
-
-Skip Auto-fix if the session has no `mcp__ccd_pr__*` tools (the session does not run in the
-Claude desktop app), if `get_status` shows a `policy`, or if the app refuses the call. The app
-accepts Auto-fix only for a PR that the user's GitHub account opened, on a repository that the
-account can push to. If you skip Auto-fix, say in the report that it is off, and why.
-
-### Pushes while Auto-fix watches a PR
-
-The user's request to open or push a PR also approves the pushes of its Auto-fix period. Do
-not ask again before each one. The approval covers only this case:
-
-- The push goes to the head branch of that PR, and to no other branch.
-- The push carries only fixes for Auto-fix events of that PR: a CI failure, a merge conflict,
-  or a review comment. If the branch also holds other commits that are not on the remote, such
-  as later work of this session, ask first.
-- The push is a plain push, or a lease force push (`--force-with-lease --force-if-includes`)
-  after a rebase or an amend of the commits of that branch. If other people or sessions also
-  push to the head branch (for example a batch branch), a lease force push must carry only CI
-  fixes. Else ask first.
-
-The approval ends when the PR merges or closes, when the user turns Auto-fix off, or when the
-user says to stop. Still ask before each other action outside the repository: a push to
-another branch, a rebase of a shared branch onto a moved base with no CI failure, a merge, or a
-new PR. A check that fails only because the base moved is not such a CI failure.
-If a permission check or a hook refuses the push, stop and tell the user. Do not work around it.
-After each push, tell the user what changed and why.
 
 ## Remove your worktree after its branch is merged
 
@@ -102,8 +66,7 @@ user follows the recommendation in most cases and changes the few they disagree 
   a different design), choose the smaller, safe option. Put that decision first in the list and
   mark it.
 - Still ask before an action that is hard to undo or that reaches outside the repository: a
-  push, a PR, a deletion of data, an issue that the user did not ask for. The one exception is
-  a push of an Auto-fix fix ("Pushes while Auto-fix watches a PR").
+  push, a PR, a deletion of data, an issue that the user did not ask for.
 - If the work writes a plan document, record each decision in the plan too, with the option
   that it rejects.
 

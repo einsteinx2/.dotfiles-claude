@@ -12,9 +12,7 @@ item into `~/.claude`. Your own `CLAUDE.md`, skills, rules, and agents stay in p
 The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 
 - `workflow.md`: after each change that you ask for, Claude commits the work with `/commit` and
-  reviews it with `/cr --fix`. The workflow never pushes and never opens a PR on its own. When
-  Claude opens a PR, it turns on Auto-fix in the Claude desktop app and pushes the fixes for that
-  PR without a new question.
+  reviews it with `/cr --fix`. The workflow never pushes and never opens a PR on its own.
 - `writing-style.md`: Claude writes all prose in Simplified Technical English (ASD-STE100).
 - `zsh.md`: shell rules for the Bash tool. They apply only if your login shell is zsh.
 - `agent-roles.md`: each subagent call gets a role. You can set a model and an effort for each
