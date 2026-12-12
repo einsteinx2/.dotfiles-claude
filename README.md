@@ -51,9 +51,10 @@ The items depend on each other:
 
 - macOS or Linux.
 - `git` and `bash`. The bash 3.2 of macOS works.
-- `node` 16 or later, for the hook (see
-  [The hook for file edits in Bash](#the-hook-for-file-edits-in-bash)). Without `node`, the
-  script installs each other item and leaves the hook out.
+- `python3` 3.8 or later, for the hook (see
+  [The hook for file edits in Bash](#the-hook-for-file-edits-in-bash)). On macOS, the Command
+  Line Tools supply it together with `git`. Without `python3`, the script installs each other
+  item and leaves the hook out.
 
 ## Install
 
@@ -168,8 +169,9 @@ values that the reviewer used. `/cr-deep` and `/cr-apply` print a line
 ## The hook for file edits in Bash
 
 `bash-tool.md` tells Claude to change files with its Edit and Write tools. A rule is text, and
-Claude does not always follow it. The hook `hooks/bash-edit-guard.mjs` enforces the part that a
-program can check. `install.sh` turns it on, and each update keeps it on. It needs `node`.
+Claude does not always follow it. The hook `hooks/bash-edit-guard.py` enforces the part that a
+program can check. `install.sh` turns it on, and each update keeps it on. It needs `python3`
+3.8 or later.
 
 The hook refuses a Bash command of one of these forms, and tells Claude which tool to use:
 
@@ -184,8 +186,8 @@ The hook refuses a Bash command of one of these forms, and tells Claude which to
 The hook gives no answer for each other command, so your permission rules decide as before. It
 permits a heredoc that a program reads as text, for example `git commit -F -` and
 `gh pr create --body-file -`. It also permits a heredoc that a script reads as data, if the
-script runs by its path or comes from `-c`, `-e`, or `-m`. It reads the command text only and is not a security boundary: it
-does not check a script file that Claude runs by its path.
+script runs by its path or comes from `-c`, `-e`, or `-m`. It reads the command text only and
+is not a security boundary: it does not check a script file that Claude runs by its path.
 
 `install.sh` adds one entry for the hook to the `hooks.PreToolUse` list of
 `~/.claude/settings.json`, with the matcher `Bash`. The script keeps each other key and each
@@ -193,8 +195,13 @@ other hook of the file. Before it changes the file, it copies the file to
 `~/.claude/backups/dotfiles-claude/<timestamp>-<pid>/settings.json`. A later run changes nothing
 if the entry is there. `install.sh --uninstall` removes the entry.
 
-- If `node` is not installed, the script prints a note and adds no entry. Install `node`, and
-  run `install.sh` again.
+- An earlier version of the hook ran with `node` (`hooks/bash-edit-guard.mjs`). If
+  `settings.json` holds that entry, the script replaces it with the new entry.
+  `install.sh --uninstall` removes the entry of each version.
+- If `python3` 3.8 or later is not installed, the script prints a note and adds no entry.
+  Install `python3`, and run `install.sh` again. On macOS, the script does not run
+  `/usr/bin/python3` if the Command Line Tools are not installed: that program then opens an
+  install dialog.
 - If `settings.json` is not valid JSON or is read-only, the script changes nothing in it,
   prints the reason, and exits with status 1.
 - To turn the hook off and keep the other items, add `"CLAUDE_BASH_EDIT_GUARD": "off"` to the
@@ -204,7 +211,7 @@ Start a new Claude Code session to load the hook. To run the tests of the hook a
 script that edits `settings.json`:
 
 ```sh
-node --test ~/.dotfiles-claude/hooks/
+python3 -m unittest discover -s ~/.dotfiles-claude/hooks -p 'test_*.py'
 ```
 
 ## What install.sh does

@@ -200,28 +200,44 @@ unlink_old_claude_md() {
   fi
 }
 
-# Add or remove the entry of hooks/bash-edit-guard.mjs in settings.json. node edits the file,
-# because bash cannot change JSON safely. The hook itself needs node too.
+# Return 0 if python3 is version 3.8 or later. On macOS without the Command Line Tools,
+# /usr/bin/python3 is a stub that opens an install dialog, so do not run it.
+# A command that fails inside "$(...)" starts the ERR trap, so each check runs outside one.
+have_python3() {
+  local path dev
+  command -v python3 >/dev/null 2>&1 || return 1
+  path="$(command -v python3)"
+  if [ "$(uname -s)" = Darwin ] && [ "$path" = /usr/bin/python3 ]; then
+    xcode-select -p >/dev/null 2>&1 || return 1
+    dev="$(xcode-select -p)"
+    [ -x "$dev/usr/bin/python3" ] || return 1
+  fi
+  python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1
+}
+
+# Add or remove the entry of hooks/bash-edit-guard.py in settings.json. python3 edits the file,
+# because bash cannot change JSON safely. The hook itself needs python3 too. The match on
+# "bash-edit-guard." also finds the entry of the first version, hooks/bash-edit-guard.mjs.
 hook_failed=0
 set_hook() {
   local action="$1"
 
-  if ! command -v node >/dev/null 2>&1; then
+  if ! have_python3; then
     if [ -f "$CLAUDE_DIR/settings.json" ] &&
-      grep -q -F "$REPO/hooks/bash-edit-guard.mjs" "$CLAUDE_DIR/settings.json"; then
+      grep -q -F "$REPO/hooks/bash-edit-guard." "$CLAUDE_DIR/settings.json"; then
       if [ "$action" = add ]; then
-        echo "hook       not checked (node is not installed; the hook entry in settings.json fails until you install node)"
+        echo "hook       not checked (python3 3.8 or later is not installed; the hook entry in settings.json fails until you install python3)"
       else
-        echo "hook       not removed (node is not installed). Remove the entry of $REPO/hooks/bash-edit-guard.mjs from $CLAUDE_DIR/settings.json." >&2
+        echo "hook       not removed (python3 3.8 or later is not installed). Remove the entry of $REPO/hooks/bash-edit-guard from $CLAUDE_DIR/settings.json." >&2
         hook_failed=1
       fi
     elif [ "$action" = add ]; then
-      echo "hook       not added (node is not installed; install node, then run install.sh again)"
+      echo "hook       not added (python3 3.8 or later is not installed; install python3, then run install.sh again)"
     fi
     return 0
   fi
-  node "$REPO/hooks/settings-hook.mjs" "$action" "$CLAUDE_DIR/settings.json" \
-    "$REPO/hooks/bash-edit-guard.mjs" "$BACKUP_DIR" || hook_failed=1
+  python3 "$REPO/hooks/settings-hook.py" "$action" "$CLAUDE_DIR/settings.json" \
+    "$REPO/hooks/bash-edit-guard.py" "$BACKUP_DIR" || hook_failed=1
 }
 
 if [ "$uninstall" -eq 1 ]; then

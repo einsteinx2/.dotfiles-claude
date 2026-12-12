@@ -19,8 +19,9 @@ two folders above this skill: `${CLAUDE_SKILL_DIR}/../../update.sh`.
 5. Report the result:
    - The new commit, and each line that starts with `linked`, `relinked`, `removed`,
      `backed up`, `added`, `updated`, or `hook`. An `added` line means that the script added the
-     hook of the repo to `settings.json`. An `updated` line means that it changed the path of
-     the hook entry. A `hook` line gives the reason why the script did not change the entry;
+     hook of the repo to `settings.json`. An `updated` line means that it changed the hook
+     entry: a new path of the clone, or the `python3` entry in place of the `node` entry of an
+     earlier version. A `hook` line gives the reason why the script did not change the entry;
      show the reason to the user. Do not edit `settings.json` yourself.
    - Each `skipped` line, with its reason. A skipped item is another item with the same name.
      Tell the user to remove or rename that item, or to run `install.sh --force` to back it up

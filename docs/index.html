@@ -824,7 +824,7 @@
           <li>If you have an item with the same name, for example your own <code>/commit</code>, the script keeps your item and skips the item of this repo.</li>
           <li><code>--force</code> moves your item to <code>~/.claude/backups/dotfiles-claude/</code>, then links the item of this repo.</li>
           <li>It removes links to items that the repo no longer has.</li>
-          <li>It adds one hook to <code>settings.json</code>, after a backup of the file. The hook refuses a file edit through a Bash command and names the tool to use. It needs <code>node</code>.</li>
+          <li>It adds one hook to <code>settings.json</code>, after a backup of the file. The hook refuses a file edit through a Bash command and names the tool to use. It needs <code>python3</code> 3.8 or later.</li>
           <li>It uses <code>CLAUDE_CONFIG_DIR</code> if you set it.</li>
           <li>Keep the clone in place. The links and the hook point into it.</li>
         </ul>
