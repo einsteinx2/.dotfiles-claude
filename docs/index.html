@@ -738,7 +738,7 @@
       <div class="card"><h3>reviewer</h3><p>Does the short review of <code>/cr</code> after each change.</p></div>
       <div class="card"><h3>deep-reviewer</h3><p>Does one angle of a <code>/cr-deep</code> review.</p></div>
     </div>
-    <p class="callout small">The first row that gives a value wins. This repo holds no model name. Both files are personal, and <code>install.sh</code> never changes them.</p>
+    <p class="callout small">The first row that gives a value wins. This repo holds no model name. Both files are personal, and <code>install.sh</code> never changes these values.</p>
   </div>
 </section>
 
@@ -824,8 +824,9 @@
           <li>If you have an item with the same name, for example your own <code>/commit</code>, the script keeps your item and skips the item of this repo.</li>
           <li><code>--force</code> moves your item to <code>~/.claude/backups/dotfiles-claude/</code>, then links the item of this repo.</li>
           <li>It removes links to items that the repo no longer has.</li>
+          <li>It adds one hook to <code>settings.json</code>, after a backup of the file. The hook refuses a file edit through a Bash command and names the tool to use. It needs <code>node</code>.</li>
           <li>It uses <code>CLAUDE_CONFIG_DIR</code> if you set it.</li>
-          <li>Keep the clone in place. The links point into it.</li>
+          <li>Keep the clone in place. The links and the hook point into it.</li>
         </ul>
         <p class="small muted" style="margin:0.8rem 0 0">Needs macOS or Linux, <code>git</code>, and <code>bash</code>. Details are in the <a href="https://github.com/einsteinx2/.dotfiles-claude#readme">README</a>.</p>
       </div>
