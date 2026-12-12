@@ -14,6 +14,10 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 - `workflow.md`: after each change that you ask for, Claude commits the work with `/commit` and
   reviews it with `/cr --fix`. The workflow never pushes and never opens a PR on its own.
 - `writing-style.md`: Claude writes all prose in Simplified Technical English (ASD-STE100).
+- `bash-tool.md`: Claude changes and reads files with its file tools, not with a script or
+  `sed` in a Bash command. Each Bash command runs one program on literal absolute paths. Such
+  commands pass the permission check with no prompt. See
+  [The hook for file edits in Bash](#the-hook-for-file-edits-in-bash).
 - `zsh.md`: shell rules for the Bash tool. They apply only if your login shell is zsh.
 - `agent-roles.md`: each subagent call gets a role. You can set a model and an effort for each
   role. The rule also says how Claude gives implementation work to subagents: one bounded piece
@@ -46,6 +50,8 @@ The items depend on each other:
 
 - macOS or Linux.
 - `git` and `bash`. The bash 3.2 of macOS works.
+- `node`, only for the optional hook (see
+  [The hook for file edits in Bash](#the-hook-for-file-edits-in-bash)).
 
 ## Install
 
@@ -155,6 +161,52 @@ then the role table, then the default for all subagents, then the model of the s
 Each `/cr` report starts with a line `Reviewer: <model>, effort <effort>`. The line shows the
 values that the reviewer used. `/cr-deep` and `/cr-apply` print a line
 `Agents: <role> on <model>, effort <effort>` with the values that they passed to their agents.
+
+## The hook for file edits in Bash
+
+`bash-tool.md` tells Claude to change files with its Edit and Write tools. A rule is text, and
+Claude does not always follow it. The hook `hooks/bash-edit-guard.mjs` enforces the part that a
+program can check. It is optional, and `install.sh` does not turn it on. It needs `node`.
+
+The hook refuses a Bash command of one of these forms, and tells Claude which tool to use:
+
+- `sed -i` (and `sed -I` of macOS), `perl -i`, and `awk -i inplace`, also behind `xargs` or
+  `find -exec`.
+- A script that `python3`, `node`, `bash`, or another interpreter reads from a heredoc.
+- An inline script (`python3 -c`, `node -e`) that writes a file or has more than 10 lines.
+- `cat > file <<EOF` and `tee file <<EOF`.
+- `echo` or `printf` with a redirect to a file. A literal path in a temporary directory is
+  permitted, for a log line.
+
+The hook gives no answer for each other command, so your permission rules decide as before. It
+permits a heredoc that a program reads as text, for example `git commit -F -` and
+`gh pr create --body-file -`. It also permits a heredoc that a script reads as data, if the
+script runs by its path or comes from `-c`, `-e`, or `-m`. It reads the command text only and is not a security boundary: it
+does not check a script file that Claude runs by its path.
+
+To turn the hook on, add this entry to the `hooks` block of `~/.claude/settings.json`. If the
+block already has a `PreToolUse` list, add the entry to that list.
+
+```json
+"PreToolUse": [
+  {
+    "matcher": "Bash",
+    "hooks": [
+      {
+        "type": "command",
+        "command": "node \"$HOME/.dotfiles-claude/hooks/bash-edit-guard.mjs\"",
+        "timeout": 10
+      }
+    ]
+  }
+]
+```
+
+Start a new Claude Code session to load the hook. To run its tests:
+
+```sh
+node --test ~/.dotfiles-claude/hooks/
+```
 
 ## What install.sh does
 

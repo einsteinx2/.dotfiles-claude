@@ -745,7 +745,7 @@
 <section id="rules" data-label="Rules">
   <div class="wrap">
     <p class="src">rules/</p>
-    <h2>Four rules load in every session.</h2>
+    <h2>Five rules load in every session.</h2>
     <p class="why">Claude Code loads each file in <code>~/.claude/rules/</code> in every project. They add to your own <code>CLAUDE.md</code>. They do not replace it.</p>
     <div class="grid g3">
       <div class="card">
@@ -765,6 +765,10 @@
           <p class="before"><b>Before</b>It might be worth considering moving the cache, since it seems like it could possibly be causing some of the flakiness we've been seeing.</p>
           <p class="after"><b>After</b>The handlers share the cache. This causes the flaky test. Move the cache into the request.</p>
         </div>
+      </div>
+      <div class="card">
+        <h3>bash-tool.md</h3>
+        <p class="small">File edits and reads go through the file tools, not through a script in a Bash command. Each command runs one program on literal paths, so the permission check approves it with no prompt.</p>
       </div>
       <div class="card">
         <h3>zsh.md</h3>

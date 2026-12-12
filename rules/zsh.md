@@ -6,7 +6,7 @@ ignore this section.
 
 Write commands so they work the first time.
 
-- Prefer the Grep, Glob, and Read tools over shell `grep`, `find`, `ls`, and `cat`.
+- Follow `bash-tool.md` first: it says when a command belongs in the Bash tool at all.
 - Quote every pattern that a program must receive as text: `--include='*.ts'`,
   `-name '*.py'`, `'foo[extra]'`, `'https://host/path?a=1&b=2'`.
 - Quote arguments that contain `*`, `?`, `[`, `]`, `^`, `~`, or `#`.
