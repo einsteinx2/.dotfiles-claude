@@ -3,8 +3,9 @@
 **Explainer:** [einsteinx2.github.io/.dotfiles-claude](https://einsteinx2.github.io/.dotfiles-claude/)
 shows how the workflow works and why.
 
-This repo holds user-level Claude Code files: skills, rules, and agents. `install.sh` links each
-item into `~/.claude`. Your own `CLAUDE.md`, skills, rules, and agents stay in place.
+This repo holds user-level Claude Code files: skills, rules, agents, and one hook. `install.sh`
+links each item into `~/.claude` and adds the hook to `~/.claude/settings.json`. Your own
+`CLAUDE.md`, skills, rules, and agents stay in place.
 
 ## What you get
 
@@ -50,8 +51,9 @@ The items depend on each other:
 
 - macOS or Linux.
 - `git` and `bash`. The bash 3.2 of macOS works.
-- `node`, only for the optional hook (see
-  [The hook for file edits in Bash](#the-hook-for-file-edits-in-bash)).
+- `node` 16 or later, for the hook (see
+  [The hook for file edits in Bash](#the-hook-for-file-edits-in-bash)). Without `node`, the
+  script installs each other item and leaves the hook out.
 
 ## Install
 
@@ -65,8 +67,9 @@ Then start a new Claude Code session.
 Run the scripts as `./install.sh` or with their full path. Do not run them with `sh`, `zsh`, or
 `source`.
 
-Keep the clone in place. The links are absolute paths into the clone. To move the clone, run
-`install.sh --uninstall` in the old location, move the clone, and then run `install.sh` again.
+Keep the clone in place. The links and the hook entry are absolute paths into the clone. To move
+the clone, run `install.sh --uninstall` in the old location, move the clone, and then run
+`install.sh` again.
 
 ## Update
 
@@ -166,7 +169,7 @@ values that the reviewer used. `/cr-deep` and `/cr-apply` print a line
 
 `bash-tool.md` tells Claude to change files with its Edit and Write tools. A rule is text, and
 Claude does not always follow it. The hook `hooks/bash-edit-guard.mjs` enforces the part that a
-program can check. It is optional, and `install.sh` does not turn it on. It needs `node`.
+program can check. `install.sh` turns it on, and each update keeps it on. It needs `node`.
 
 The hook refuses a Bash command of one of these forms, and tells Claude which tool to use:
 
@@ -184,25 +187,21 @@ permits a heredoc that a program reads as text, for example `git commit -F -` an
 script runs by its path or comes from `-c`, `-e`, or `-m`. It reads the command text only and is not a security boundary: it
 does not check a script file that Claude runs by its path.
 
-To turn the hook on, add this entry to the `hooks` block of `~/.claude/settings.json`. If the
-block already has a `PreToolUse` list, add the entry to that list.
+`install.sh` adds one entry for the hook to the `hooks.PreToolUse` list of
+`~/.claude/settings.json`, with the matcher `Bash`. The script keeps each other key and each
+other hook of the file. Before it changes the file, it copies the file to
+`~/.claude/backups/dotfiles-claude/<timestamp>-<pid>/settings.json`. A later run changes nothing
+if the entry is there. `install.sh --uninstall` removes the entry.
 
-```json
-"PreToolUse": [
-  {
-    "matcher": "Bash",
-    "hooks": [
-      {
-        "type": "command",
-        "command": "node \"$HOME/.dotfiles-claude/hooks/bash-edit-guard.mjs\"",
-        "timeout": 10
-      }
-    ]
-  }
-]
-```
+- If `node` is not installed, the script prints a note and adds no entry. Install `node`, and
+  run `install.sh` again.
+- If `settings.json` is not valid JSON or is read-only, the script changes nothing in it,
+  prints the reason, and exits with status 1.
+- To turn the hook off and keep the other items, add `"CLAUDE_BASH_EDIT_GUARD": "off"` to the
+  `env` block of `~/.claude/settings.json`. The entry stays, and the hook gives no answer.
 
-Start a new Claude Code session to load the hook. To run its tests:
+Start a new Claude Code session to load the hook. To run the tests of the hook and of the
+script that edits `settings.json`:
 
 ```sh
 node --test ~/.dotfiles-claude/hooks/
@@ -217,10 +216,13 @@ The script is idempotent. Each run does these steps:
 2. If another item with the same name is already there, the script skips it and prints a
    warning. At the end, it exits with status 1.
 3. It removes each link that points into the repo to an item that the repo no longer has.
+4. It adds the entry of the hook to `~/.claude/settings.json`, if the entry is not there. See
+   [The hook for file edits in Bash](#the-hook-for-file-edits-in-bash).
 
 Without `--force`, the script changes a location only if the location is empty or holds a link
-into this repo. It never changes your `~/.claude/CLAUDE.md`. The one exception is a link from an earlier version of
-this repo: the script removes that link, because the rules replace it.
+into this repo. In `settings.json`, it changes only the entry of the hook. It never changes your
+`~/.claude/CLAUDE.md`. The one exception is a link from an earlier version of this repo: the
+script removes that link, because the rules replace it.
 
 ### Name conflicts
 
@@ -250,8 +252,8 @@ mv ~/.claude/backups/dotfiles-claude/<timestamp>-<pid>/skills/commit ~/.claude/s
 ~/.dotfiles-claude/install.sh --uninstall
 ```
 
-The script removes each link that points into this repo. It does not touch other items or the
-backups.
+The script removes each link that points into this repo, and the entry of the hook in
+`settings.json`. It does not touch other items or the backups.
 
 ## Add or delete an item
 

@@ -17,8 +17,11 @@ two folders above this skill: `${CLAUDE_SKILL_DIR}/../../update.sh`.
    the last line of the `--check` output. Thus the update applies only the commits that the
    user saw.
 5. Report the result:
-   - The new commit, and each line that starts with `linked`, `relinked`, `removed`, or
-     `backed up`.
+   - The new commit, and each line that starts with `linked`, `relinked`, `removed`,
+     `backed up`, `added`, `updated`, or `hook`. An `added` line means that the script added the
+     hook of the repo to `settings.json`. An `updated` line means that it changed the path of
+     the hook entry. A `hook` line gives the reason why the script did not change the entry;
+     show the reason to the user. Do not edit `settings.json` yourself.
    - Each `skipped` line, with its reason. A skipped item is another item with the same name.
      Tell the user to remove or rename that item, or to run `install.sh --force` to back it up
      and replace it. Do not run `--force` yourself.

@@ -122,6 +122,16 @@ test('the hook gives no answer for another tool', () => {
   assert.equal(r.stdout, '')
 })
 
+test('the hook gives no answer when CLAUDE_BASH_EDIT_GUARD is off', () => {
+  const r = spawnSync(process.execPath, [HOOK], {
+    input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: `sed -i '' s/a/b/ /repo/a` } }),
+    encoding: 'utf8',
+    env: { ...process.env, CLAUDE_BASH_EDIT_GUARD: 'off' },
+  })
+  assert.equal(r.status, 0)
+  assert.equal(r.stdout, '')
+})
+
 test('the hook gives no answer for input that is not JSON', () => {
   const r = spawnSync(process.execPath, [HOOK], { input: 'not json', encoding: 'utf8' })
   assert.equal(r.status, 0)

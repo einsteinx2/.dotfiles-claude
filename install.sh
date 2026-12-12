@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Link the skills, agents, and rules of this repo into the Claude Code config folder.
-# The script is idempotent. update.sh runs it after each update.
+# Add the hook of this repo to settings.json. The script is idempotent. update.sh runs it.
 #
 # Usage: install.sh [--force] [--uninstall]
 #   --force      Back up each conflicting item, then replace it with a link.
-#   --uninstall  Remove each link that points into this repo.
+#   --uninstall  Remove each link that points into this repo, and the hook entry.
 
 # Stop at once if the shell is not bash. The script needs BASH_SOURCE and bash glob rules.
 if [ -z "${BASH_VERSION:-}" ]; then
@@ -200,6 +200,30 @@ unlink_old_claude_md() {
   fi
 }
 
+# Add or remove the entry of hooks/bash-edit-guard.mjs in settings.json. node edits the file,
+# because bash cannot change JSON safely. The hook itself needs node too.
+hook_failed=0
+set_hook() {
+  local action="$1"
+
+  if ! command -v node >/dev/null 2>&1; then
+    if [ -f "$CLAUDE_DIR/settings.json" ] &&
+      grep -q -F "$REPO/hooks/bash-edit-guard.mjs" "$CLAUDE_DIR/settings.json"; then
+      if [ "$action" = add ]; then
+        echo "hook       not checked (node is not installed; the hook entry in settings.json fails until you install node)"
+      else
+        echo "hook       not removed (node is not installed). Remove the entry of $REPO/hooks/bash-edit-guard.mjs from $CLAUDE_DIR/settings.json." >&2
+        hook_failed=1
+      fi
+    elif [ "$action" = add ]; then
+      echo "hook       not added (node is not installed; install node, then run install.sh again)"
+    fi
+    return 0
+  fi
+  node "$REPO/hooks/settings-hook.mjs" "$action" "$CLAUDE_DIR/settings.json" \
+    "$REPO/hooks/bash-edit-guard.mjs" "$BACKUP_DIR" || hook_failed=1
+}
+
 if [ "$uninstall" -eq 1 ]; then
   for sub in skills agents rules; do
     # An earlier version of this script linked the whole <sub> folder to this repo.
@@ -212,8 +236,9 @@ if [ "$uninstall" -eq 1 ]; then
     prune_links "$sub"
   done
   unlink_old_claude_md
+  set_hook remove
   echo "Done: $removed removed."
-  exit 0
+  exit "$hook_failed"
 fi
 
 (umask 077 && mkdir -p "$CLAUDE_DIR")
@@ -251,9 +276,19 @@ for sub in skills agents rules; do
   prune_links "$sub"
 done
 
+set_hook add
+
 echo "Done: $linked linked, $relinked relinked, $removed removed, $backed_up backed up, $skipped skipped."
+rc=0
 if [ "$skipped" -gt 0 ]; then
   echo "The script skipped $skipped item(s) that belong to another source. Remove or rename each one, or run install.sh --force to back them up and replace them." >&2
+  rc=1
+fi
+if [ "$hook_failed" -ne 0 ]; then
+  echo "The script did not add or update the hook in $CLAUDE_DIR/settings.json. Correct the cause in the hook line above, then run install.sh again." >&2
+  rc=1
+fi
+if [ "$rc" -ne 0 ]; then
   exit 1
 fi
 echo "To update later, run $REPO/update.sh, or type /dotfiles-update in Claude Code."

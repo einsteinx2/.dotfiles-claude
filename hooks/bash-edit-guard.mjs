@@ -7,6 +7,9 @@
 //
 // The hook reads the command text only. It is a guide, not a security boundary:
 // a script file that Claude runs by its path is not checked.
+//
+// install.sh adds the hook to settings.json. To turn the hook off, set
+// CLAUDE_BASH_EDIT_GUARD=off in the `env` block of settings.json.
 
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -319,6 +322,7 @@ export function check(command, depth = 0) {
 }
 
 async function main() {
+  if (process.env.CLAUDE_BASH_EDIT_GUARD === 'off') return
   let input = ''
   for await (const chunk of process.stdin) input += chunk
   const event = JSON.parse(input)
