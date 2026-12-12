@@ -1,2 +1,3 @@
 .DS_Store
 code-review-*.md
+__pycache__/
