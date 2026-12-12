@@ -112,6 +112,7 @@ Each agent prompt must carry:
 - the report path, as an absolute path,
 - the group number, the group name, and the finding IDs of the agent,
 - the merge-base SHA,
+- the block "Tool rules" of the rule `bash-tool.md` ("Subagents"), verbatim,
 - the rule block below, verbatim, with the commit rules of the mode in place of
   `<COMMIT RULES>`.
 
@@ -205,7 +206,8 @@ Commit rules for slice mode:
 ```
 3. Worktree. Other agents apply other findings of this group at the same time, each in its own
    git worktree. Your worktree is `<WORKTREE>`. Do every read of code, every edit, every check,
-   and every git command in `<WORKTREE>` (`cd` into it, or use `git -C`). The report file is
+   and every git command in `<WORKTREE>`: use absolute paths and `git -C`, not `cd`. Read each
+   file of the worktree with the Read tool before you edit it. The report file is
    the one exception: edit it at the absolute path you were given. Never edit a source file in
    the main checkout. Fix only the files that your findings need: a different agent owns each
    other file. If a fix needs a file outside your findings, do not apply it; mark the finding

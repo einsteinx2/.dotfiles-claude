@@ -16,6 +16,7 @@ You are performing a **thorough multi-agent code review**. You are the **orchest
   - CLAUDE.md / project convention compliance
   - Performance or resource issues (if relevant)
   - Code duplication / dead code
+- Add the block "Tool rules" of the rule `bash-tool.md` ("Subagents") to each agent prompt, verbatim. A command that breaks those rules stops the agent with a permission prompt.
 - After the parallel agents return, synthesize the findings, deduplicate, and rank by severity/confidence.
 - Do not skip the multi-agent fan-out — the point of this skill is thorough parallel coverage.
 

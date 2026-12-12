@@ -51,6 +51,9 @@ instead of these rules.
 - Give the role `implementer` to each such Agent call.
 - Give each agent one bounded piece of work. Give each agent its own worktree if two agents can
   write at the same time.
+- Add the block "Tool rules" of `bash-tool.md` ("Subagents") to each prompt, verbatim. Subagents
+  make most of the Bash calls, and a command that breaks those rules stops the work with a
+  permission prompt.
 - Tell each agent to commit its work with `/commit` and not to run `/cr`. Run `/cr --fix`
   yourself after you integrate the work.
 - Ask each agent for a short final report: the branch, the commits, the checks with their

@@ -17,6 +17,16 @@ The prompt gives you two things:
 - Perform the entire review yourself in this one context window.
 - Do not call the Agent tool or use any multi-agent orchestration patterns.
 
+### Tool rules (must obey)
+A command that breaks these rules stops the review with a permission prompt.
+
+- Change a file with the Edit and Write tools only. Never use a Python or Node script, `sed -i`, `perl -pi`, a heredoc (`cat > file <<EOF`), `echo >`, or `printf >` for that.
+- A file outside your working directory needs a Read before the first Edit: Read the part that you change, then Edit. Never use a script to skip the Read.
+- Read a file with the Read tool, never with `cat`, `head`, `tail`, or `sed -n`. Search with the Grep and Glob tools; if you do not have them, run one plain `grep` or `find` command.
+- Write each path as a literal absolute path. Never put a path in a shell variable and never use `cd`: use `git -C <checkout>`.
+- Run one program in each Bash call. No `&&` or `;` chains, no loops, no `bash -c`. Send independent calls in one message.
+- A quoted heredoc for a commit message (`git commit -F - <<'EOF'`) is permitted.
+
 ### Scope
 Review:
 1. Commits on the current branch that are ahead of its upstream (fallback to main/master if no upstream)
