@@ -14,7 +14,7 @@ before a push in the user's workflow instructions, for this PR only.
 1. Find the PR. Use the argument if there is one. Otherwise run
    `gh pr view --json number,url,headRefName,baseRefName,author`.
 2. Find the worktree that has the PR branch checked out: `git worktree list`. Run every git
-   command in that worktree, with `git -C <path>` or `cd <path>`. If no worktree has the branch,
+   command in that worktree, with `git -C <path>`, not with `cd`. If no worktree has the branch,
    stop and tell the user.
 3. If `git status --porcelain` shows changes in that worktree, stop and tell the user. The
    changes can belong to other work.
