@@ -83,16 +83,29 @@ Skip this step for `--dry-run`.
 
 ### Step 2: Take inventory
 
-Find each instruction file in the scope of the run. Use Glob and `git ls-files`: an untracked
-file, such as `CLAUDE.local.md`, is also in scope. Leave out dependencies and submodules, for
-example `node_modules/`.
+Find each instruction file in the scope of the run. An untracked file and a file that git
+ignores, such as `CLAUDE.local.md`, are also in scope.
+
+- In a repository, run `git ls-files --cached --others` with the patterns `'*CLAUDE.md'`,
+  `'*CLAUDE.local.md'`, and `'.claude/rules/*.md'`. For a directory argument, add the pattern
+  `'<dir>/*.md'`. Do not add `--exclude-standard`: with it, git leaves out each file that it
+  ignores.
+- Outside a repository, for example for `--global`, run `find -L <rules dir> -name '*.md'`.
+  Keep the `-L` flag. A personal rules file is often a symlink, and without `-L`, find does not
+  enter a symlinked directory and a `-type f` test drops a symlinked file. Use the Glob tool
+  only if the session has it. A session on macOS or Linux usually does not have it.
+- If `.claude/rules` or a directory argument is a symlink, git does not list the files in it.
+  Run the `find -L` command on that directory too.
+- Leave out dependencies and submodules, for example `node_modules/`.
 
 Read each file. Run `wc -l` for the line counts and `wc -c` for the bytes. For each file,
 record when it loads: at launch or on demand. Then record these defects:
 
 - A rules file with a frontmatter key that is not `paths`, for example `globs`.
 - A `paths` pattern without quotes. YAML fails on a pattern that starts with `*` or `{`.
-- A `paths` pattern that matches no file. Check each pattern with Glob.
+- A `paths` pattern that matches no file. Check each pattern with
+  `git ls-files --cached --others -- ':(glob)<pattern>'`. Git does not expand braces, so check
+  each alternative of a pattern such as `*.{ts,tsx}` as its own pattern.
 - A `CLAUDE.md` file of more than 200 lines, or a file that exceeds a limit of the project.
   Measure the bytes too, because long lines hide the size.
 - A dense paragraph that holds a list of facts.
