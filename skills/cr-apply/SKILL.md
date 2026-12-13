@@ -177,8 +177,9 @@ agent, or finder. Do not use any multi-agent orchestration. One agent does this 
    - the subjects of the commits you amended or targeted with a fixup, and the subjects of the
      new normal commits,
    - the checks you ran and their results, verbatim where short,
-   - the decisions you made, one numbered entry each: the finding ID, the choice in bold, and
-     `Rejected:` with each option not taken and its reason in a few words. Mark a smaller, safe
+   - the decisions you made, one numbered entry each: the finding ID, the choice in bold, one
+     sentence on why, and `Rejected:` with each option not taken and its reason in a few words.
+     The orchestrator prints the choice and the sentence on why. Mark a smaller, safe
      option of a large-scope choice. Do not ask the user; the orchestrator lists them,
    - notes: a finding you were unsure about, an adjacent defect outside the set, a check you
      could not run.
@@ -261,7 +262,8 @@ When no `open` group remains, or when a `--group` run finishes its group, report
   you did not pass. Use only this line format for the model and the effort of the agents,
 - a `## Decisions I made for you` section, last: every decision entry of every agent, in group
   order, with the marked smaller, safe options first, and each `skipped` finding as a decision
-  to leave it for later. Do not ask the user about any of them.
+  to leave it for later. Leave out the `Rejected:` text of each entry. Do not ask the user
+  about any of them.
 
 ### Rules
 

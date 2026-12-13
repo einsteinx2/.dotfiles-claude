@@ -93,7 +93,7 @@ End the final message with these exact lines:
 >
 > Main session: put anything particularly important on its own line: a safety invariant, a behavior change, a problem that the review left open, a bug outside the diff. Leave out "Confirmed correct", the verification command list, and style notes. If the user asks for the full report, print it verbatim.
 >
-> Main session: do not ask the user about any item. Carry each entry of "Decisions made", and each entry of "Deliberately not fixed" as a decision to leave it for later, into the `## Decisions I made for you` section at the end of the task.
+> Main session: do not ask the user about any item. Carry each entry of "Decisions made", and each entry of "Deliberately not fixed" as a decision to leave it for later, into the `## Decisions I made for you` section at the end of the task. Leave out the `Rejected:` text of each entry.
 
 ### Terminate the session (must obey)
 - After the final message, end your turn.

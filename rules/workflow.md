@@ -60,8 +60,8 @@ the reviews that its fixes trigger. Choose the recommended option, apply it, and
 user follows the recommendation in most cases and changes the few they disagree with.
 
 - The `/cr`, `/cr-deep`, and `/cr-apply` skills already apply this rule and report their
-  decisions. Carry their decisions into the list below. Print a `/cr` report as the short
-  summary that the skill asks for, not in full.
+  decisions. Carry their decisions into the list below, without their `Rejected:` text. Print
+  a `/cr` report as the short summary that the skill asks for, not in full.
 - If a decision has no clear recommendation, or the options differ in large scope (days of work,
   a different design), choose the smaller, safe option. Put that decision first in the list and
   mark it.
@@ -77,9 +77,10 @@ At the end of the task, after any `/cr` report, give a section with the heading
   that each decision changes only its own part of the work.
 - Give one numbered list item for each decision. Start the item with a bold sentence that states
   the choice, with its identifier when the plan has one: `**C1: no long-lived streams.**`
-- Follow with one to three plain sentences on what the choice does and why.
-- End the item with `Rejected:` and the option or options not taken, with the reason for each
-  in a few words. Omit `Rejected:` only when no real alternative existed.
+- Follow with one or two plain sentences on what the choice does and why. Keep the item short:
+  the user scans the list to find a decision to change.
+- Do not print the options that you rejected. A plan document or a report file keeps them, and
+  the user can ask for them.
 - Keep the items in a fixed order: the flagged item of a large-scope decision first, then the
   order of the work.
 - After the list, give a short bulleted list of the notes that you left as they are (for
@@ -88,6 +89,6 @@ At the end of the task, after any `/cr` report, give a section with the heading
 Example item:
 
 ```markdown
-3. **C4: support `private_key_jwt` now, because ChatGPT's document declares it.** Rejected:
-   support `none` only and depend on ChatGPT falling back to it.
+3. **C4: support `private_key_jwt` now.** ChatGPT's document declares this method, so the
+   server must accept it.
 ```

@@ -74,7 +74,7 @@ Your final message must be **only** a short summary, the file path, and the deci
 
 > Report saved to `<path>`. Per this skill's contract, no fixes were applied and none should be applied by this session — fixes are handled in a separate validation session.
 
-and then a `## Decisions I made for you` section with the entries of the report's `## Decisions` section (the finding ID, the choice in bold, and `Rejected:` with the options not taken). Write "None" if the report has no decision.
+and then a `## Decisions I made for you` section with the entries of the report's `## Decisions` section (the finding ID, the choice in bold, and one or two sentences on why; leave out the `Rejected:` text, which stays in the report file). Write "None" if the report has no decision.
 
 Apart from the overview and the decisions, do not echo the findings into the chat. Do not suggest or begin any fixes.
 
@@ -112,7 +112,7 @@ Your final message is a short summary. It holds, in this order:
 6. **Report file** — the path of the report file.
 7. **Agents** — the `Agents:` line.
 
-Leave out the full finding detail, the checks that passed, and style notes. If the user asks for the full detail, point to the report file. Do not ask the user about any item. End the final message with a `## Decisions I made for you` section: one numbered entry per choice you applied (the finding ID, the choice in bold, and `Rejected:` with each option not taken, the smaller, safe options of large-scope choices first and marked), and each finding not fixed as a decision to leave it for later.
+Leave out the full finding detail, the checks that passed, and style notes. If the user asks for the full detail, point to the report file. Do not ask the user about any item. End the final message with a `## Decisions I made for you` section: one numbered entry per choice you applied (the finding ID, the choice in bold, and one or two sentences on why, with no `Rejected:` text; the smaller, safe options of large-scope choices first and marked), and each finding not fixed as a decision to leave it for later.
 
 ### Depth
 Default to high thoroughness: cover each angle in full. Respect any explicit depth of review that the user asks for. This section is about the depth of the review. It does not set the `effort` parameter of the angle agents; the section "Model and effort of the review agents" sets that parameter.
