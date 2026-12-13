@@ -1,42 +1,224 @@
 ---
 name: cleanup-claude-rules
-description: Review and clean up all CLAUDE.md and .claude/rules files of the current repo against Claude Code best practices — fix the rule frontmatter key, de-duplicate, condense, and move path-specific detail into path-scoped rules to shrink baseline context. Use when CLAUDE.md/rules files have grown or drifted and need a maintenance pass.
+description: Review and clean up the CLAUDE.md files and the rules files of the current repo, or the personal ones with --global. Verifies each fact against the repository, removes stale and unnecessary text, finds duplicates and contradictions, and moves path-specific detail into path-scoped rules, so that each session loads less text. Claude does the mechanical work and asks the user to confirm judgement calls.
 disable-model-invocation: true
-allowed-tools: Read, Grep, Glob, Edit, Write, Bash(ls:*), Bash(wc:*), Bash(git status:*), Bash(git diff:*), Bash(git ls-files:*)
+argument-hint: [rules-dir] [--global] [--dry-run]
+allowed-tools: Read, Grep, Glob, Edit(**/CLAUDE.md), Edit(**/CLAUDE.local.md), Edit(.claude/rules/**), Edit(~/.claude/CLAUDE.md), Edit(~/.claude/rules/**), Bash(wc:*), Bash(git status:*), Bash(git diff:*), Bash(git ls-files:*), Bash(git check-ignore:*)
 ---
 
-# Clean up the Claude rules
+Clean up the instruction files. An instruction file is a `CLAUDE.md` file, a `CLAUDE.local.md`
+file, or a rules file. The cleanup has two goals:
 
-Review every `CLAUDE.md` and `.claude/rules/*.md` file in this repo, apply the best-practice rubric below, **make the edits directly**, then summarize what changed. This is a maintenance pass on AI-instruction files only — do not change application code.
+- Remove each rule that is stale, not necessary, or in conflict with another rule.
+- Decrease the text that each session loads at launch, and keep each necessary fact.
 
-## Current instruction files
+You do most of the work. The user confirms the judgement calls, because the user can know things
+that the repository does not show. Change instruction files only. Do not change application
+code.
 
-!`git ls-files '*CLAUDE.md' '.claude/rules/*.md' 2>/dev/null`
+`/cleanup-memory` moves rules from the memories into the instruction files. If the user wants
+both cleanups, `/cleanup-memory` runs first.
 
-## How Claude Code loads these files (the mechanic that drives every decision)
+Arguments: `$ARGUMENTS`
 
-- The **root `CLAUDE.md`** and any `.claude/rules/*.md` **without** a `paths:` frontmatter list load into context **every session** (baseline cost). Keep these small and high-signal.
-- **Subdirectory `CLAUDE.md`** files and rules **with** a `paths:` list load **lazily** — only when Claude reads a file matching the path/glob. This is where path-specific detail belongs.
-- The native frontmatter key is **`paths:`** (a YAML list of globs). **`globs:` is a Cursor convention that Claude Code silently ignores** — a rule keyed `globs:` has no recognized scope and therefore loads every session. Always verify rules use `paths:`, not `globs:`.
-- `@import` does NOT save context (imported files load at launch). To reduce baseline, move content into `paths:`-scoped rules or skills — not imports.
+- With no argument, clean up the instruction files of the current repo: each `CLAUDE.md` and
+  `CLAUDE.local.md` file, and each `.md` file below `.claude/rules/`.
+- If the arguments name a directory, also treat each `.md` file below that directory as a rules
+  file. Use this for a repo that stores rules in another place.
+- If the arguments include `--global`, clean up the personal files and not the repo:
+  `~/.claude/CLAUDE.md` and each `.md` file below `~/.claude/rules/`. If `CLAUDE_CONFIG_DIR` is
+  set, the files are in that directory and not in `~/.claude`.
+- If the arguments include `--dry-run`, do steps 2 to 4, show the full proposal, and change no
+  file.
 
-Goal: **minimize always-loaded baseline context** while preserving every load-bearing fact, and keep each file scannable.
+### How Claude Code loads the instruction files
 
-## Rubric
+These facts drive each decision of the cleanup. They agree with the Claude Code documentation
+of December 2026 (`https://code.claude.com/docs/en/memory`). If a fact here decides a large
+change and you doubt it, read that page first.
 
-1. **Fix the frontmatter key.** Any rule using `globs:` → rename to `paths:`. Quote each pattern (YAML treats a leading `*` as an alias). Confirm the globs still match the intended files.
-2. **Size.** Target **under 200 lines per `CLAUDE.md`**. Measure the bytes of the root `CLAUDE.md` too, because long lines hide the size. If the project gives its own size limit for an instruction file, apply that limit. Use markdown headers + bullets (not dense paragraphs). Be specific and verifiable ("API handlers live in `internal/api/`", not "keep files organized").
-3. **One canonical home per fact.** If the same fact appears in multiple files, keep it in the single most-scoped file and replace the others with a one-line pointer (e.g. "See `.claude/rules/<file>.md`"). Watch for cross-file duplication of subsystem descriptions, safety rules, and setup steps.
-4. **Push path-specific & procedural detail out of baseline.** Deep subsystem detail that only matters when editing specific files belongs in a `paths:`-scoped rule (or, if it's a multi-step procedure, a skill). Keep the **root `CLAUDE.md`** to cross-cutting facts every session needs: project overview, repo structure, conventions, safety invariants, and pointers to the rules.
-5. **Preserve substance.** Relocate or condense — **never silently drop** load-bearing detail. When you move content, leave a one-line pointer where it used to live. If you tighten prose, keep every concrete value, file path, env var, and edge-case note. Do not invent or alter facts (double-check any number/port/path you retype).
-6. **Respect project conventions.** If an instruction file of the project gives rules for the instruction files themselves, read it first and obey it. Match the existing file shape (frontmatter + `# Title` + bullets).
+- **Loaded at launch:**
+  - `~/.claude/CLAUDE.md`.
+  - The `CLAUDE.md` and `CLAUDE.local.md` files of the working directory and of each directory
+    above it.
+  - Each rules file that has no `paths` frontmatter. The personal rules in `~/.claude/rules/`
+    load first, then the rules of the project. Claude Code finds the rules files in
+    subdirectories too.
+- **Loaded on demand:**
+  - A `CLAUDE.md` file in a subdirectory. It loads when Claude reads, writes, or edits a file
+    in that subdirectory.
+  - A rules file with `paths` frontmatter. It loads when Claude reads, writes, or edits a file
+    that matches a pattern.
+- `paths` is the only frontmatter field that Claude Code reads from a rules file. It ignores
+  each other field without an error. So a rule that has `globs` and no `paths` loads at launch.
+- An `@path` import loads together with the file that imports it. An import makes a long file
+  easier to read, but it does not decrease the text that loads.
+- The documentation gives a target of under 200 lines for each `CLAUDE.md` file.
 
-## Procedure
+### Rules for the whole run
 
-1. **Discover** every `CLAUDE.md` (root + nested) and `.claude/rules/*.md` (the injected list above is a starting point; confirm with Glob, and include the subfolders of `.claude/rules/`). Run `wc -l` on the files for the line counts, and `wc -c` on the root `CLAUDE.md` for its bytes. Read each one.
-2. **Diagnose** against the rubric: note mis-keyed frontmatter, files over ~200 lines, duplicated facts, and always-loaded content that should be path-scoped.
-3. **Apply edits directly** — rename keys, create/extend `paths:`-scoped rules for extracted detail, replace duplicates with pointers, and condense verbose sections. Create new rule files under `.claude/rules/` with a descriptive name and a `paths:` list scoped to the relevant code.
-4. **Verify**: YAML frontmatter parses (quoted patterns); no `CLAUDE.md` exceeds 200 lines; no edit breaks a convention of the project; every relocated fact has exactly one canonical home plus a pointer where it was. Suggest the user run `/memory` to confirm the now-scoped rules are no longer in baseline.
-5. **Summarize** in a short table: files changed, approximate baseline lines saved, duplication removed, and content relocated (and to where). Note anything you intentionally left unchanged and why.
+- If an instruction file of the project gives rules for the instruction files themselves, read
+  it first and obey it. Examples are a size limit, a file shape, and text that is not permitted.
+- Use read-only commands to verify a fact. Do not push, check out a branch, or commit. Leave
+  each edit in a repository as an uncommitted change.
+- Never invent a fact and never change one without evidence. When you type a number, a port, or
+  a path again, compare it with the source.
+- If a file is a symlink, resolve it. The file that it points to is the file to edit, and it
+  can be in another repository. Name that repository in the proposal and in the report.
+- Do not write a hook or a skill. Propose it and let the user decide.
+- If you are not sure about a rule, keep the rule and ask.
+- If the files are already clean, say so and make no edit.
 
-If the files are already clean, say so and make no edits rather than churn them.
+### Step 1: Make sure that each file has a backup
+
+Skip this step for `--dry-run`.
+
+- Run `git status` for the files. Git is the backup of a file that git tracks and that has no
+  uncommitted change.
+- Each other file needs a copy before its first edit: a file with uncommitted changes, a file
+  that git does not track, a file that git ignores, and a file outside a repository.
+- Copy such a file into `~/.claude/backups/cleanup-claude-rules-<YYYYMMDD-HHMMSS>/`. If
+  `CLAUDE_CONFIG_DIR` is set, use its `backups/` directory. Keep the directory names of the file
+  in the copy, so that two files of the same name stay apart.
+
+### Step 2: Take inventory
+
+Find each instruction file in the scope of the run. Use Glob and `git ls-files`: an untracked
+file, such as `CLAUDE.local.md`, is also in scope. Leave out dependencies and submodules, for
+example `node_modules/`.
+
+Read each file. Run `wc -l` for the line counts and `wc -c` for the bytes. For each file,
+record when it loads: at launch or on demand. Then record these defects:
+
+- A rules file with a frontmatter key that is not `paths`, for example `globs`.
+- A `paths` pattern without quotes. YAML fails on a pattern that starts with `*` or `{`.
+- A `paths` pattern that matches no file. Check each pattern with Glob.
+- A `CLAUDE.md` file of more than 200 lines, or a file that exceeds a limit of the project.
+  Measure the bytes too, because long lines hide the size.
+- A dense paragraph that holds a list of facts.
+- A rule that is too vague to verify, for example "keep the files in order".
+- Text that loads at launch and applies only to some files.
+
+### Step 3: Verify each fact
+
+A stale rule in a file that loads at launch steers each session wrong. Check each claim that a
+search can check. Collect the evidence, because the user sees it in step 5 and in the report.
+
+- **Named file, directory, function, command, script, flag, or environment variable:** confirm
+  that it exists.
+- **Named rules file or skill:** confirm that it exists and that a pointer to it is correct.
+- **Status of work** ("the migration is in progress", "temporary until X"): compare it with
+  the code and the git history.
+- **Described structure or flow:** compare it with the code if the check is cheap.
+- **Duplicate:** find the facts that two or more files state.
+- **Conflict:** find the rules that disagree. Compare the files of the scope with each other.
+  For a repo, also compare them with the personal files, but do not edit the personal files.
+
+### Step 4: Put each rule in one class
+
+The unit is one rule or one fact, not one file.
+
+| Class    | Meaning                                                                          |
+| -------- | -------------------------------------------------------------------------------- |
+| Keep     | The rule is correct, necessary, and in the correct file.                         |
+| Repair   | The rule is correct. The frontmatter, the format, or a pointer has a defect.     |
+| Update   | Part of the fact changed, and you verified the new value.                        |
+| Merge    | Two or more files state one fact.                                                |
+| Move     | The rule loads at launch, but only some files or one procedure need it.          |
+| Shorten  | The rule uses more words than its facts need.                                    |
+| Delete   | The rule is stale or not necessary.                                              |
+| Conflict | Two rules disagree.                                                              |
+| Ask      | You cannot decide from the evidence.                                             |
+
+Signs of a Delete:
+
+- It names a file, command, or flag that no longer exists, and no part of it still applies.
+- It records completed work or history, and it does not guide later work.
+- It repeats what one look at the code shows, for example a list of each file in a directory.
+- It is general advice that Claude follows without the rule, for example "write clear code".
+
+Signs of a Keep, even for an old rule:
+
+- A safety rule, or a caution about a risky or irreversible action.
+- A convention that the code alone does not show, or a correction that the user gave.
+- A fact with a concrete value: a path, a port, a limit, an environment variable.
+- A rule that the conventions of the project tell you to keep.
+
+Signs of a Move, with the target:
+
+- Detail of one subsystem that matters only for some files: a rules file with `paths`, or the
+  `CLAUDE.md` file of that subdirectory.
+- A procedure of many steps: propose a skill.
+- A rule that must hold without exception, and that a program can check: propose a hook.
+
+The root `CLAUDE.md` keeps what each session needs: the project overview, the structure of the
+repo, the conventions, the safety rules, and the pointers to the rules files.
+
+### Step 5: Apply the changes
+
+Hard evidence is the output of a command or the text of a file that proves the class. An
+example is a search that shows that a named command no longer exists.
+
+For a Merge and a Move, keep the fact in one file: the file with the narrowest scope that fits.
+Leave a pointer of one line in the old place, unless the conventions of the project say
+otherwise. Give a new rules file a name that describes it, and `paths` patterns in quotes.
+
+Apply the changes in three tiers. If a change fits two tiers, use the higher tier. For example,
+a Delete of a safety rule goes to Tier 3, even if it has hard evidence.
+
+**Tier 1: apply without a question.** These changes lose no fact, or hard evidence and the
+backup make them safe.
+
+- Each Repair: rename `globs` to `paths`, add quotes, correct a pointer.
+- Each Merge of the same fact, with a pointer.
+- Each Move that keeps the text.
+- A change of a dense paragraph into headers and bullets that keeps each value.
+- Each Delete that has hard evidence. Record the evidence for the report.
+
+**Tier 2: confirm as one batch.** Show one table: the file, the rule, the proposed action, and
+the evidence in one line. Use this tier for:
+
+- Each Delete that has no hard evidence, for example a rule that is not necessary.
+- Each Update, with the old value and the new value.
+- Each Shorten. Show the old text and the new text.
+- Each Merge that rewrites the text.
+
+Ask one question for the batch. The user approves all of it, or names the rows to exclude. Then
+apply the approved rows.
+
+**Tier 3: ask one at a time.** Use `AskUserQuestion`. Group up to four questions in one call.
+Put your recommendation first, and state the evidence in the option description. Use this tier
+for:
+
+- Each Conflict. Ask which rule is correct, then correct or delete the other one. If the other
+  rule is in a file outside the scope of the run, such as a personal file in a repo run, do not
+  edit that file. Name the file and the rule in the report.
+- Each Ask.
+- Each Delete, Shorten, or Move of a safety rule. A Move makes the rule load on demand, so a
+  session that reads, writes, or edits no matching file does not see it.
+- Each proposal of a skill or a hook. If the user rejects it, keep the rule.
+
+### Step 6: Check the result
+
+- The frontmatter of each rules file parses, and each `paths` pattern matches a file.
+- No `CLAUDE.md` file has more than 200 lines, or the report says why one does.
+- Each fact that you merged or moved has one file that holds it.
+- No edit breaks a convention of the project.
+- `git diff --stat` shows instruction files only.
+
+### Step 7: Report
+
+Give a short report:
+
+- One table: each file that changed, its lines before and after, and when it loads.
+- The count of lines that load at launch, before and after.
+- The changes of each tier: repaired, merged, moved, shortened, updated, deleted.
+- Each rule that Tier 1 deleted, with its evidence in one line.
+- Each conflict and how the user resolved it.
+- The proposals for a skill or a hook that are open.
+- Each rule that you left as it is against a sign of step 4, and why.
+- The edits that are uncommitted changes in a repository, because the user must commit them.
+- The path of the backup, if step 1 made one.
+
+Tell the user how to confirm the result: start a new session and run `/context all`, then read
+the list "Memory files". `/memory` lists the instruction files too.
