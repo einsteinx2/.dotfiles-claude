@@ -35,7 +35,7 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 | `/cr-apply` | Applies the findings of a `/cr-deep` report. `--model` and `--effort` set the model and the effort of the fix agents. |
 | `/pr-comments` | Addresses the open review comments on a pull request. It fixes the valid comments, pushes the fixes, replies to each comment, and resolves each thread. It is the only skill that pushes, and only to the pull request that you start it on. |
 | `/ff-merge` | Rebases a topic worktree branch onto its feature branch, then fast-forwards the feature branch. |
-| `/memory-cleanup` | Reviews and cleans the auto-memory folder of the current project. |
+| `/cleanup-memory` | Reviews and cleans the auto-memory folder of the current project, or of all projects with `--all`. Moves each rule that must always apply into a `CLAUDE.md` file or a rules file. |
 | `/dotfiles-update` | Updates this repo and runs `install.sh`. |
 | `/dotfiles-models` | Sets the model and the effort of the subagents with a guided setup. `show` prints the current setup. `reset` removes it. |
 

@@ -1,5 +1,5 @@
 ---
-name: memory-cleanup
+name: cleanup-memory
 description: Review and clean up the auto-memory directory of the current project, or of all projects. Verifies each memory against the repository, repairs the index, merges duplicates, removes stale and unneeded entries, and promotes rules into CLAUDE.md and rules files. Claude does the mechanical work and asks the user to confirm judgement calls.
 disable-model-invocation: true
 argument-hint: [memory-dir] [--all] [--dry-run]
