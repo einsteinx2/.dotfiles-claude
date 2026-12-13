@@ -30,9 +30,10 @@ Examples are a file in a git worktree at another path and a file in another repo
 
 - Never read a file with `cat`, `head`, `tail`, `sed -n`, or `awk` in Bash. Call Read with
   `offset` and `limit` for a part of a large file.
-- To search, use the Grep and Glob tools if the session has them. If the session does not have
-  them, run one plain `grep` or `find` command on literal absolute paths, with no other program
-  in the command.
+- To search, run one plain `grep` or `find` command on literal absolute paths, with no other
+  program in the command. On macOS, Linux, and WSL, this is the usual form: Claude Code leaves
+  the Grep and Glob tools out by default there. Do not look for them with a tool search.
+- If your tool list has the Grep and Glob tools, as on Windows, use them and not the commands.
 - `2>&1`, `| head -N`, and `| tail -N` after a program that you run are permitted: they only
   trim its output.
 
@@ -71,7 +72,8 @@ Tool rules (must obey):
 - A file outside your working directory needs a Read before the first Edit: Read the part
   that you change, then Edit. Never use a script to skip the Read.
 - Read a file with the Read tool, never with `cat`, `head`, `tail`, or `sed -n`. Search with
-  the Grep and Glob tools; if you do not have them, run one plain `grep` or `find` command.
+  one plain `grep` or `find` command. Use the Grep and Glob tools only if your tool list has
+  them; most macOS and Linux sessions do not.
 - Write each path as a literal absolute path. Never put a path in a shell variable and never
   use `cd`: use `git -C <dir>`, `go -C <dir>`, `npm --prefix <dir>`.
 - Run one program in each Bash call. No `&&` or `;` chains, no loops, no `bash -c`. Send
