@@ -29,7 +29,11 @@ target branch (for example `main` or the feature branch), and after any push tha
 Remove only the worktree. Keep the branch: it uses almost no space, and the user keeps it.
 
 1. Check that the branch is merged: `git -C <main checkout> merge-base --is-ancestor <branch>
-   <target>`. Exit code 0 means merged.
+   <target>`. Exit code 0 means merged. A "Rebase and merge" or a squash gives the commits new
+   ids, so this check fails for a merged branch. If it fails, run
+   `git -C <main checkout> cherry <target> <branch>`. If each line starts with `-`, the target
+   holds each commit of the branch: the branch is merged. For a squash merge, `cherry` shows `+`
+   lines; then compare the diffs with `git range-diff`, or ask the user.
 2. Check that the worktree has no work that is not committed:
    `git -C <worktree> status --porcelain --ignore-submodules=all`. Changes to generated build
    output are fine. If other changes or untracked files show, keep the worktree and tell the user.
