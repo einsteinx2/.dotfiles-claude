@@ -42,7 +42,10 @@ Below, `<config>` is the absolute path of this folder. Use absolute paths in eac
    The file can be absent. It can have no `env` block. It can be large: never print the full
    file, and never read it whole into the conversation. Read only the lines that you change.
 2. `<config>/rules/agent-roles.local.md`: the role table and the text "When to delegate". The
-   template is `${CLAUDE_SKILL_DIR}/../../examples/agent-roles.local.md`. The role table holds
+   template is `examples/agent-roles.local.md` of the dotfiles-claude repo. The skill folder
+   is a link. The Read tool removes `..` as text before it follows the link, so it does not
+   reach the repo. Find the template with
+   `realpath "${CLAUDE_SKILL_DIR}/../../examples/agent-roles.local.md"`. The role table holds
    only the exceptions to the default. An empty cell means "use the default".
 
 **The order of the values.** For each helper agent, the first source that gives a value wins:
