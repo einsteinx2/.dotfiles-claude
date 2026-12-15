@@ -12,9 +12,11 @@ if [ -z "${BASH_VERSION:-}" ]; then
   # shellcheck disable=SC2317 # exit runs when the script is not sourced.
   return 1 2>/dev/null || exit 1
 fi
+# If bash reads the script from stdin, return fails and does not stop the script, so exit stops it.
 if [ "${BASH_SOURCE[0]}" != "$0" ]; then
-  echo "error: do not source the script. Run it: ./install.sh" >&2
-  return 1
+  echo "error: do not source the script or pipe it to bash. Run it: ./install.sh" >&2
+  # shellcheck disable=SC2317 # exit runs when bash reads the script from stdin.
+  return 1 2>/dev/null || exit 1
 fi
 
 set -Eeuo pipefail
