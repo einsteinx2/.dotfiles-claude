@@ -11,6 +11,13 @@ if [ -z "${BASH_VERSION:-}" ]; then
   # shellcheck disable=SC2317 # exit runs when the script is not sourced.
   return 1 2>/dev/null || exit 1
 fi
+# A sourced run would leave set -euo pipefail in the shell of the user, and its exit would close that shell.
+# If bash reads the script from stdin, return fails and does not stop the script, so exit stops it.
+if [ "${BASH_SOURCE[0]}" != "$0" ]; then
+  echo "error: do not source the script or pipe it to bash. Run it: ./update.sh" >&2
+  # shellcheck disable=SC2317 # exit runs when bash reads the script from stdin.
+  return 1 2>/dev/null || exit 1
+fi
 
 # The merge can change this file while it runs. Bash reads all of main before it runs it.
 main() {
