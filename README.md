@@ -70,7 +70,7 @@ git clone https://github.com/einsteinx2/.dotfiles-claude.git ~/.dotfiles-claude
 Then start a new Claude Code session.
 
 Run the scripts as `./install.sh` or with their full path. Do not run them with `sh`, `zsh`, or
-`source`.
+`source`, and do not pipe them to `bash`.
 
 Keep the clone in place. The links and the hook entry are absolute paths into the clone. To move
 the clone, run `install.sh --uninstall` in the old location, move the clone, and then run
