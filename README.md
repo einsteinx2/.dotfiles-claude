@@ -91,7 +91,8 @@ confirm. After you confirm, the update fast-forwards the clone and runs `install
 Claude Code session to load the changes.
 
 If the clone has no new commits, for example after a manual `git pull`, both ways still run
-`install.sh`. Thus the links match the clone.
+`install.sh`. Thus the links match the clone. Start a new Claude Code session to load the
+changes.
 
 `update.sh --check` shows the changes and stops. `update.sh --yes` applies them with no prompt.
 

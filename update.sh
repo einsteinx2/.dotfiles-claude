@@ -89,8 +89,10 @@ main() {
       echo "To link the items of a manual git pull, run: update.sh --yes --to $target"
       return 0
     fi
-    "$repo/install.sh"
-    return
+    local rc=0
+    "$repo/install.sh" || rc=$?
+    echo "Start a new Claude Code session to load the changes."
+    return "$rc"
   fi
 
   echo
