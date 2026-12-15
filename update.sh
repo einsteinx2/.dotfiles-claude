@@ -15,6 +15,8 @@ fi
 # The merge can change this file while it runs. Bash reads all of main before it runs it.
 main() {
   set -euo pipefail
+  # With CDPATH set, cd prints the folder it finds, and $(cd ... && pwd) then gives two paths.
+  unset CDPATH
 
   local mode=prompt to="" arg
   while [ $# -gt 0 ]; do

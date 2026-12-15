@@ -18,6 +18,8 @@ if [ "${BASH_SOURCE[0]}" != "$0" ]; then
 fi
 
 set -Eeuo pipefail
+# With CDPATH set, cd prints the folder it finds, and $(cd ... && pwd) then gives two paths.
+unset CDPATH
 
 die() {
   echo "error: $*" >&2
