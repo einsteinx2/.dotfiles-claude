@@ -20,6 +20,9 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
   commands pass the permission check with no prompt. See
   [The hook for file edits in Bash](#the-hook-for-file-edits-in-bash).
 - `zsh.md`: shell rules for the Bash tool. They apply only if your login shell is zsh.
+- `ios-simulators.md`: if [simslim](https://github.com/MobAI-App/simslim) is installed
+  (`brew install mobai-app/tap/simslim`), Claude slims each Simulator device that an automated
+  test uses. Without it, Claude uses plain `xcrun simctl`.
 - `agent-roles.md`: each subagent call gets a role. You can set a model and an effort for each
   role. The rule also says how Claude gives implementation work to subagents: one bounded piece
   of work for each agent, and the review stays in the main session. See
