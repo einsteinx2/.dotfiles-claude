@@ -21,6 +21,43 @@ or edits outside a git repo).
 
 If you are a subagent and your brief gives commit and review instructions, follow the brief.
 
+## Do each change in a worktree, never in the main clone
+
+The main clone of a repository stays on its default branch (for example `main`). Never switch it
+to another branch, and never commit in it. The one exception is the rescue of changes that
+already sit in the main clone (see below). Move it only by a fast-forward, for example
+`git pull --ff-only`. Each change gets its own git worktree under
+`<main clone>/.claude/worktrees/`.
+
+- **A session that starts in a worktree** does its work there. For example,
+  `claude remote-control --spawn worktree` makes one worktree for each new session.
+- **A session that starts in the main clone** calls `EnterWorktree` before its first change to a
+  file that the work commits, a new file included. Run `git fetch origin` first: the tool makes
+  the worktree from the local `origin/<default branch>` and moves the session into it. Then the `.claude/rules` and the
+  `CLAUDE.md` files of the project load from the branch, not from the main clone.
+- **The branch name:** `EnterWorktree` names the branch `worktree-<name>`. Before the first push,
+  give it a name that says what it holds: `git branch -m <new name>` in the worktree.
+- **A change in another repository** (not the repository of the session):
+  1. Run `git -C <main clone> check-ignore .claude/worktrees/x`. If it prints nothing, add
+     `.claude/worktrees/` to `.git/info/exclude` of that repository.
+  2. Run `git -C <main clone> fetch origin`.
+  3. Make the worktree:
+     `git -C <main clone> worktree add --no-track -b <branch> <main clone>/.claude/worktrees/<name> origin/<default branch>`.
+     Without `--no-track`, the branch tracks the default branch, and a plain `git push` can go
+     to it.
+- **Changes that already sit in the main clone** (the session did not call `EnterWorktree`):
+  keep them in place. Run `git switch -c <branch>` in the main clone: the changes stay in the
+  working tree. Commit and review them there, then run `git switch <default branch>`. For later
+  work on that branch, add a worktree for it:
+  `git -C <main clone> worktree add <main clone>/.claude/worktrees/<name> <branch>`.
+- **No worktree is necessary** for work that commits nothing: an investigation, a question, or
+  a change outside a git repository.
+- **Never run `git clean` with `-ff` and with `-x` or `-X` in the main clone** (for example
+  `git clean -ffdx`). Git ignores `.claude/worktrees/`, and the second `-f` deletes each
+  worktree with its uncommitted work. With one `-f`, `git clean` skips each worktree.
+- A repository can name its own worktree command (for example, one that also installs the
+  dependencies). Its instructions then take precedence over this section.
+
 ## Remove your worktree after its branch is merged
 
 A worktree uses much disk space (build output, submodules), and the space stays used after the
@@ -51,6 +88,8 @@ Rules:
   makes its own temporary branches (for example `/cr-apply`) still follows its own cleanup steps.
 - Remove only worktrees that you created in this session. Other sessions can work in the same
   repository at the same time.
+- A session that started in a worktree that the remote control daemon made does not remove that
+  worktree: the session runs in it. Give its path in the final report.
 - Give each removal as one plain command with a literal absolute path. Do not use loops or shell
   variables: the safety check blocks removals that it cannot resolve.
 - If the user merges the branch later (not in this session), keep the worktree. Give its path in
