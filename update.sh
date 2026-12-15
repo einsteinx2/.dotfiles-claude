@@ -85,7 +85,10 @@ main() {
   fi
   if [ "$behind" -eq 0 ]; then
     echo "Already up to date."
-    [ "$mode" = check ] && return 0
+    if [ "$mode" = check ]; then
+      echo "To link the items of a manual git pull, run: update.sh --yes --to $target"
+      return 0
+    fi
     "$repo/install.sh"
     return
   fi
