@@ -48,8 +48,9 @@ already sit in the main clone (see below). Move it only by a fast-forward, for e
   `claude remote-control --spawn worktree` makes one worktree for each new session.
 - **A session that starts in the main clone** calls `EnterWorktree` before its first change to a
   file that the work commits, a new file included. Run `git fetch origin` first: the tool makes
-  the worktree from the local `origin/<default branch>` and moves the session into it. Then the `.claude/rules` and the
-  `CLAUDE.md` files of the project load from the branch, not from the main clone.
+  the worktree from the local `origin/<default branch>` and moves the session into it. Then the
+  `.claude/rules` and the `CLAUDE.md` files of the project load from the branch, not from the
+  main clone.
 - **The branch name:** `EnterWorktree` names the branch `worktree-<name>`. Before the first push,
   give it a name that says what it holds: `git branch -m <new name>` in the worktree.
 - **A change in another repository** (not the repository of the session):
