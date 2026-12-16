@@ -18,6 +18,8 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
   with no second question. Claude does each change in a worktree under `.claude/worktrees/`, and
   the main clone stays on `main`.
 - `writing-style.md`: Claude writes all prose in Simplified Technical English (ASD-STE100).
+- `ui-text.md`: Claude writes no explanations into the interface of an app. Labels, titles, and
+  button names carry the meaning.
 - `bash-tool.md`: Claude changes and reads files with its file tools, not with a script or
   `sed` in a Bash command. Each Bash command runs one program on literal absolute paths. Such
   commands pass the permission check with no prompt. See
