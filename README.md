@@ -13,8 +13,10 @@ links each item into `~/.claude` and adds the hook to `~/.claude/settings.json`.
 The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 
 - `workflow.md`: after each change that you ask for, Claude commits the work with `/commit` and
-  reviews it with `/cr --fix`. The workflow never pushes and never opens a PR on its own. Claude
-  does each change in a worktree under `.claude/worktrees/`, and the main clone stays on `main`.
+  reviews it with `/cr --fix`. The workflow never pushes and never opens a PR on its own. If you
+  ask Claude to fix the CI failure of an open PR, it pushes the fix to the branch of that PR,
+  with no second question. Claude does each change in a worktree under `.claude/worktrees/`, and
+  the main clone stays on `main`.
 - `writing-style.md`: Claude writes all prose in Simplified Technical English (ASD-STE100).
 - `bash-tool.md`: Claude changes and reads files with its file tools, not with a script or
   `sed` in a Bash command. Each Bash command runs one program on literal absolute paths. Such

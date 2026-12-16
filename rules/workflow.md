@@ -16,6 +16,21 @@ Finish each change that the user asks for with the two steps below.
 Then stop and report what landed. Never push and never open a PR. The user validates the change
 and pushes it.
 
+**Exception: a fix for the CI of an open pull request.** If the user asks you to fix the CI
+failure of an open pull request, push the fix after the review step. Do not ask again.
+
+- Push only to the head branch of that pull request.
+- Push only the commits that fix the CI failure. Before the push, run `git fetch origin`. Then
+  check that `git log origin/<branch>..HEAD` lists no other work.
+- Use a plain push. If the fix itself is a rebase of the branch, use
+  `git push --force-with-lease --force-if-includes`, never `--force`.
+- If the push fails because the remote branch has new commits, stop and tell the user. Do not
+  rebase or force the push to get past the failure.
+- If a permission check or a hook refuses the push, stop and tell the user.
+- After the push, tell the user what changed and why.
+- Still ask before each other action outside the repository: a merge, a new PR, a push to
+  another branch.
+
 Skip both steps only when the work touches no file under version control (pure investigation,
 or edits outside a git repo).
 
@@ -109,7 +124,9 @@ user follows the recommendation in most cases and changes the few they disagree 
   a different design), choose the smaller, safe option. Put that decision first in the list and
   mark it.
 - Still ask before an action that is hard to undo or that reaches outside the repository: a
-  push, a PR, a deletion of data, an issue that the user did not ask for.
+  push, a PR, a deletion of data, an issue that the user did not ask for. Two exceptions permit
+  a push with no second question: a fix for the CI of an open pull request (see "Standard
+  implementation workflow"), and the `/pr-comments` skill.
 - If the work writes a plan document, record each decision in the plan too, with the option
   that it rejects.
 
