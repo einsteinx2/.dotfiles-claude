@@ -1,13 +1,13 @@
 ---
 name: cr-apply
-description: Validate and apply the findings from a /cr-deep report file. Groups findings by code area, runs the groups in sequence with 1 to 5 isolated agents per group (parallel agents only for findings in disjoint files, no nested agents), amends fixes into the branch commit that introduced the defect, and marks each finding fixed or skipped in the report. Pass the report path; defaults to the newest code-review-*.md at the repo root. Pass --model / --effort to set the model and the effort of the fix agents (role implementer).
+description: Validate and apply the findings from a /cr-deep or /cr-codex report file. Groups findings by code area, runs the groups in sequence with 1 to 5 isolated agents per group (parallel agents only for findings in disjoint files, no nested agents), amends fixes into the branch commit that introduced the defect, and marks each finding fixed or skipped in the report. Pass the report path; defaults to the newest code-review-*.md at the repo root. Pass --model / --effort to set the model and the effort of the fix agents (role implementer).
 disable-model-invocation: true
 argument-hint: "[report-path] [--group <name>] [--model <alias>] [--effort <level>]"
 ---
 
-Apply the findings from a `/cr-deep` report. You are the **orchestrator**. You run in the main
-session. You plan the groups and dispatch 1 to 5 agents per group. You do not read source files or
-diffs yourself. The agents do the work, and only their final messages enter your context.
+Apply the findings from a `/cr-deep` or `/cr-codex` report. You are the **orchestrator**. You
+run in the main session. You plan the groups and dispatch 1 to 5 agents per group. You do not read
+source files or diffs yourself. The agents do the work, and only their final messages enter your context.
 
 Arguments: `$ARGUMENTS`
 
@@ -59,7 +59,7 @@ Otherwise, read the report once and build the plan:
 3. Group the findings by code area: app, directory, or component. Never group by severity.
    The goal is that several fixes land in the same files together, so one agent amends them
    in one pass. Aim for groups of 5 to 25 findings.
-4. Order the groups by their highest severity, High first.
+4. Order the groups by their highest severity, the most severe first (Critical, then High).
 5. Split each group into slices. One agent applies one slice, and the agents of a group run at
    the same time. Use the `- **Location:**` lines to apply these rules:
    - Use 1 to 5 slices for a group.

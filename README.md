@@ -40,7 +40,8 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 | `/commit` | Splits the uncommitted work into logical, self-contained commits. |
 | `/cr` | Starts one agent that reviews the current branch in one pass. `--fix` applies the fixes. `--model` and `--effort` set the model and the effort of the reviewer. |
 | `/cr-deep` | Reviews the current branch with several parallel agents and writes a report file. Prints the counts by severity and a short overview of the important findings. `--model` and `--effort` set the model and the effort of the review agents. |
-| `/cr-apply` | Applies the findings of a `/cr-deep` report. `--model` and `--effort` set the model and the effort of the fix agents. |
+| `/cr-codex` | Starts a review of the current branch by the Codex CLI, a model of another family. Codex writes a report file in the format of `/cr-deep`. `--model` and `--effort` set the Codex model and its reasoning effort. See [Reviews by Codex](#reviews-by-codex). |
+| `/cr-apply` | Applies the findings of a `/cr-deep` or `/cr-codex` report. `--model` and `--effort` set the model and the effort of the fix agents. |
 | `/pr-comments` | Addresses the open review comments on a pull request. It fixes the valid comments, pushes the fixes, replies to each comment, and resolves each thread. It is the only skill that pushes, and only to the pull request that you start it on. |
 | `/ff-merge` | Rebases a topic worktree branch onto its feature branch, then fast-forwards the feature branch. |
 | `/cleanup-memory` | Reviews and cleans the auto-memory folder of the current project, or of all projects with `--all`. Moves each rule that must always apply into a `CLAUDE.md` file or a rules file. |
@@ -52,7 +53,8 @@ The items depend on each other:
 
 - `workflow.md` uses `/commit` and `/cr`.
 - `/cr` starts the agent `cr-reviewer` (`agents/cr-reviewer.md`).
-- `/cr-apply` reads the report of `/cr-deep`.
+- `/cr-apply` reads the report of `/cr-deep` or `/cr-codex`.
+- `/cr-codex` runs the Codex CLI.
 - `/pr-comments` uses `/commit` and `/cr`.
 - `/dotfiles-models` writes the role file from `examples/agent-roles.local.md`.
 
@@ -64,6 +66,7 @@ The items depend on each other:
   [The hook for file edits in Bash](#the-hook-for-file-edits-in-bash)). On macOS, the Command
   Line Tools supply it together with `git`. Without `python3`, the script installs each other
   item and leaves the hook out.
+- Optional: the [Codex CLI](https://github.com/openai/codex), for `/cr-codex`.
 
 ## Install
 
@@ -178,6 +181,50 @@ then the role table, then the default for all subagents, then the model of the s
 Each `/cr` report starts with a line `Reviewer: <model>, effort <effort>`. The line shows the
 values that the reviewer used. `/cr-deep` and `/cr-apply` print a line
 `Agents: <role> on <model>, effort <effort>` with the values that they passed to their agents.
+
+## Reviews by Codex
+
+`/cr-codex` gets a second opinion from a model of another family. It runs the Codex CLI, and
+Codex changes no code. If Codex changes the checkout anyway, the script prints a warning. Codex
+writes a report file `code-review-<branch>-<date>-codex.md` at the repo root, in the format of
+`/cr-deep`. Claude then validates each finding with `/cr-apply` before it fixes anything.
+
+Set up Codex once:
+
+1. Install the Codex CLI and run `codex login`.
+2. Add this line to `~/.codex/config.toml`, above the first `[table]`. Codex then reads each
+   `CLAUDE.md` of the project as it reads an `AGENTS.md`:
+
+   ```toml
+   project_doc_fallback_filenames = ["CLAUDE.md"]
+   ```
+
+3. Make the file `~/.codex/review.config.toml`. `/cr-codex` uses this profile `review`:
+
+   ```toml
+   model_reasoning_effort = "xhigh"
+   approval_policy = "never"
+   ```
+
+The script runs Codex with a read-only sandbox, also when the base config of Codex gives more
+access. Only a `sandbox_mode` line above the first `[table]` of `~/.codex/review.config.toml`
+changes it. That file is local to one machine. With `sandbox_mode = "danger-full-access"`, Codex can also run builds and
+tests to confirm a finding.
+
+The review prompt tells Codex to read `.claude/rules/<name>.md` when a `CLAUDE.md` names a rule.
+Thus Codex follows the rules of the project with no copy of them for Codex.
+
+To run the review in a terminal, with no Claude session:
+
+```sh
+~/.dotfiles-claude/skills/cr-codex/codex-review.sh [--base <ref>] [--effort <level>] [<dir>]
+```
+
+To run the tests of the script, with a fake `codex`:
+
+```sh
+~/.dotfiles-claude/skills/cr-codex/tests/run-tests.sh
+```
 
 ## The hook for file edits in Bash
 

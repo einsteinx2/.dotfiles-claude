@@ -1,0 +1,92 @@
+---
+name: cr-codex
+description: Deep code review of the current branch + uncommitted changes by the Codex CLI, a model of another family. Codex changes no code and writes a report file in the /cr-deep format to the repo root (untracked). It applies no fixes; /cr-apply applies the report. Pass --model / --effort to set the Codex model and reasoning effort; the default comes from the Codex profile `review`.
+disable-model-invocation: true
+argument-hint: "[--model <codex model>] [--effort <level>] [scope]"
+---
+
+Run one Codex review and relay its result. Do not review the code yourself, and do not change a
+file in the checkout.
+
+Arguments: `$ARGUMENTS`
+
+### Steps
+
+1. Run `command -v codex`. If it prints nothing, stop. Tell the user to install the Codex CLI
+   and run `codex login`.
+2. Read the arguments:
+   - `--model <model>` is a Codex model ID, for example `gpt-6.3-astra`. It is not a Claude
+     alias. The role table of `agent-roles.md` does not apply: this skill starts no subagent.
+   - `--effort <level>` is a Codex reasoning effort: `low`, `medium`, `high`, or `xhigh`.
+   - The rest is the scope. If the scope names a count of commits ("the last 3 commits"), pass
+     `--base HEAD~3`. If it names a ref or a commit, pass `--base <ref>`. Pass any other scope
+     text with `--scope '<text>'`. With no scope, pass neither option.
+3. Run the script in the background, with the Bash tool, `run_in_background: true`, and a
+   timeout of 3600000:
+
+   ```
+   ${CLAUDE_SKILL_DIR}/codex-review.sh [--model <m>] [--effort <e>] [--base <ref>] [--scope '<text>'] <absolute path of the working directory>
+   ```
+
+   An `xhigh` review takes 5 to 30 minutes. Until the script exits, do not edit a file and do
+   not run a git command that writes in this checkout. End your turn, or do work that changes
+   nothing in this checkout.
+4. If the script prints `nothing to review`, say so and stop.
+5. If the script exits with a non-zero status, report the exit status and the lines it printed.
+   Do not run it again on your own. The script moves an invalid report out of the repo root,
+   so `/cr-apply` does not pick it up.
+6. If the script succeeds, it prints the lines `report:`, `log:`, `session:`, `model:`,
+   `effort:`, and `resume:`. Read the report file up to the end of its `## Decisions` section.
+   Do not read the findings.
+7. If the script prints a `warning:` line, Codex changed the checkout. Run `git status` and
+   `git reflog -5`, and put the result first in the final message. Do not undo the change on
+   your own.
+
+### Final message
+
+The final message holds, in this order:
+
+1. The severity counts of the `## Summary` table, in one line.
+2. The `## Overview` text of the report.
+3. The line `Reviewer: Codex <model>, effort <effort>`, from the output of the script.
+4. The report path, and this statement:
+
+   > Report saved to `<path>`. No fixes were applied. To validate and apply the findings, run
+   > `/cr-apply <path>`.
+
+5. The command for follow-up questions to the same Codex session: the `resume:` line of the
+   script, without the `resume: ` prefix. It keeps the profile or the read-only sandbox of the
+   review. If the script found no session ID, it prints no `resume:` line: leave this item out.
+6. A `## Decisions I made for you` section with the entries of the report's `## Decisions`
+   section: the finding ID, the choice in bold, and one sentence on why. Leave out the
+   `Rejected:` text; it stays in the report file. Say that Codex made these decisions. Write
+   "None" if the report has no decision.
+
+Do not echo the findings, and do not suggest or start any fix.
+
+### Rules
+
+- Do not pass a sandbox or approval option to the script. The script and the Codex profile
+  `review` set them.
+- Do not commit, stage, or delete the report file, and do not add it to `.gitignore`.
+- Never push and never open a pull request.
+
+### Setup
+
+The script works with the default Codex config. Two optional settings in `$CODEX_HOME`
+(default `~/.codex`) make the review better:
+
+- In `config.toml`, above the first `[table]`:
+  `project_doc_fallback_filenames = ["CLAUDE.md"]`. Codex then loads each `CLAUDE.md` as it
+  loads an `AGENTS.md`.
+- A file `review.config.toml`, the profile `review` that the script uses:
+
+  ```toml
+  model_reasoning_effort = "xhigh"
+  approval_policy = "never"
+  ```
+
+The script runs Codex with a read-only sandbox, also when the base config of Codex gives more
+access. Only a `sandbox_mode` line above the first `[table]` of `review.config.toml` changes it.
+That file is local to one machine. With `sandbox_mode = "danger-full-access"`, Codex can also run builds and tests to
+confirm a finding.
