@@ -5,7 +5,7 @@ description: Thorough multi-agent code review of the current branch + uncommitte
 
 You are performing a **thorough multi-agent code review**. You are the **orchestrator**. You run in the main session and dispatch the review agents from it.
 
-The text after `$cr-deep` in the message of the user holds the arguments: an optional `--fix`, and an optional scope.
+The text after `$cr-deep` in the message of the user holds the arguments: an optional `--fix`, an optional `--report-in-message`, and an optional scope.
 
 ### Instructions
 - Inspect the complete scope first. Then decide the angles and the number of review agents from the actual changes.
@@ -91,6 +91,14 @@ Your final message must be **only** a short summary, the file path, and the deci
 and then a `## Decisions I made for you` section with the entries of the report's `## Decisions` section (the finding ID, the choice in bold, and one or two sentences on why; leave out the `Rejected:` text, which stays in the report file). Write "None" if the report has no decision.
 
 Apart from the overview and the decisions, do not echo the findings into the chat. Do not suggest or begin any fixes.
+
+### Report in the final message (only when --report-in-message is present)
+A caller that runs Codex in a read-only sandbox passes `--report-in-message`, for example `/cr-deep-codex` of Claude Code. The caller writes your final message to the report file. In this mode:
+- Do not write the report file. Apply no fix, also when `--fix` is present.
+- Your final message is the full report and nothing else. Start it with the line `# Code review: <branch>`. Do not add an introduction, a closing remark, or the items of "Final message (report-only mode)".
+- Use these sections, in this order: the metadata header, `## Summary` (the table of counts by severity), `## Overview` (the overview of the important findings), `## Decisions`, and `## Findings` (the findings grouped by severity, under the headings `### Critical`, `### High`, `### Medium`, `### Low`, and `### Info`). Keep each severity heading, also with no finding under it: then write "None." under it.
+- Write the `Agents:` line as `- **Agents:** REVIEWER_PLACEHOLDER`. The caller puts the model and the effort in its place.
+- If a command fails because of the sandbox, do not ask for more access. Say in the evidence that a run would prove the finding, and lower the confidence.
 
 ### Fix behavior (only when --fix is explicitly present)
 - Write the report file first (same requirements as above), then apply the fixes yourself.

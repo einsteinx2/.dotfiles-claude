@@ -3,28 +3,32 @@
 #
 # Usage: codex-review.sh [--model <model>] [--effort <level>] [--base <ref>] [--scope <text>] [<dir>]
 #
+# Codex runs its own skill cr-deep (codex/skills/cr-deep of this repo), which must be linked into
+# ~/.agents/skills or $CODEX_HOME/skills.
 # <dir> is a directory in the repository to review. The default is the current directory.
 # The review covers <base>..HEAD and the uncommitted changes. The default base is the base of the
 # open pull request of the branch (if gh finds one), else the default branch of origin, else
 # origin/main, origin/master, main, or master.
 # The Codex profile `review` ($CODEX_HOME/review.config.toml) sets the default effort.
-# The sandbox is read-only, unless that profile sets `sandbox_mode`.
+# The sandbox is read-only. The environment variable CR_DEEP_CODEX_SANDBOX sets another mode of
+# `codex --sandbox`, for example on a VM.
 #
 # Output at the start: `log:` and `watch:` (a `tail -f` command for the log), then `session:` if
 # Codex names its session in 2 minutes. At the end: the lines `report:`, `log:`, `session:`,
 # `model:`, `effort:`, and `resume:`, and a line `warning:` if Codex moved HEAD, switched the
 # branch, or changed the working tree.
 # Exit 1: Codex failed or wrote no valid report. The log file holds the transcript.
-# Exit 2: bad arguments, no codex, no git repository, no base, or a pull request base that is not
-# fetched.
+# Exit 2: bad arguments, no codex, no Codex skill, no git repository, no base, or a pull request
+# base that is not fetched.
 
 # The backticks in the printf formats are Markdown, not command substitution.
 # shellcheck disable=SC2016
 set -euo pipefail
 
-script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-prompt_file="$script_dir/review-prompt.md"
+# -P resolves the link of install.sh to the clone of the repo, which holds the Codex skills.
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 codex_home=${CODEX_HOME:-$HOME/.codex}
+skill=cr-deep
 
 model=""
 effort=""
@@ -65,6 +69,14 @@ done
 
 if ! command -v codex >/dev/null 2>&1; then
   echo "codex not found: install the Codex CLI, then run 'codex login'" >&2
+  exit 2
+fi
+# Without the skill, Codex reads `$cr-deep` as plain text and writes no report in the format.
+if [[ ! -f $HOME/.agents/skills/$skill/SKILL.md && ! -f $codex_home/skills/$skill/SKILL.md ]]; then
+  skill_src=$(cd "$script_dir/../.." && pwd)/codex/skills/$skill
+  # %q keeps the printed command right for a path with a space.
+  printf "the Codex skill %s is not linked: run 'mkdir -p ~/.agents/skills' and 'ln -s %q ~/.agents/skills/%s'\n" \
+    "$skill" "$skill_src" "$skill" >&2
   exit 2
 fi
 
@@ -141,13 +153,13 @@ codex_pid=""
 # A stopped script stops its Codex run too.
 trap 'rm -f "$prompt" ${tmp_report:+"$tmp_report"}; if [[ -n $codex_pid ]]; then kill "$codex_pid" 2>/dev/null || true; fi' EXIT
 
+# The skill holds the review instructions. The prompt gives only the arguments and the scope.
 {
-  cat "$prompt_file"
-  printf '\n## This run\n\n'
+  printf '$%s --report-in-message\n\n' "$skill"
+  printf 'Scope of this run:\n\n'
   printf -- '- Repository root: `%s`\n' "$root"
   printf -- '- Branch: `%s`\n' "$branch"
   printf -- '- Base: `%s` (`%s`)\n' "$base_ref" "$base_sha"
-  printf -- '- Date: %s\n' "$(date '+%Y-%m-%d %H:%M %Z')"
   if [[ -n $commits ]]; then
     printf -- '- Commits to review (`%s..HEAD`):\n' "${base_sha:0:12}"
     while IFS= read -r line; do
@@ -169,26 +181,18 @@ trap 'rm -f "$prompt" ${tmp_report:+"$tmp_report"}; if [[ -n $codex_pid ]]; then
   fi
 } >|"$prompt"
 
-args=(--strict-config exec --color never -C "$root" -o "$report")
-# The sandbox is read-only, also when the base config of Codex gives more access. Only the
-# profile `review` of one machine can change it.
+# Nobody can answer an approval request of `codex exec`, so Codex must not ask. The sandbox stays.
+args=(--strict-config exec --color never -C "$root" -o "$report" -c 'approval_policy="never"')
+# The resume command reuses run_args, so a follow-up keeps the sandbox, model, and effort.
+# The option -s wins over the config and the profile. Both can be shared between machines, so they
+# do not change the sandbox of a review.
+run_args=(-s "${CR_DEEP_CODEX_SANDBOX:-read-only}")
 profile=$codex_home/review.config.toml
-# A `sandbox_mode` key below a `[table]` header belongs to that table, not to the profile.
-profile_sets_sandbox() {
-  awk '/^[[:space:]]*\[/ { exit }
-    /^[[:space:]]*sandbox_mode[[:space:]]*=/ { found = 1; exit }
-    END { exit !found }' "$profile"
-}
-if [[ ! -f $profile ]]; then
-  echo "note: $profile not found; Codex uses the effort of its base config" >&2
-  sandbox_args=(-s read-only)
-elif profile_sets_sandbox; then
-  sandbox_args=(-p review)
+if [[ -f $profile ]]; then
+  run_args=(-p review "${run_args[@]}")
 else
-  sandbox_args=(-p review -s read-only)
+  echo "note: $profile not found; Codex uses the effort of its base config" >&2
 fi
-# The resume command reuses these options, so a follow-up keeps the sandbox, model, and effort.
-run_args=("${sandbox_args[@]}")
 if [[ -n $model ]]; then
   run_args+=(-m "$model")
 fi
@@ -235,7 +239,7 @@ status=0
 wait "$codex_pid" || status=$?
 codex_pid=""
 
-# The profile can give Codex write access, for builds and tests. A reviewer must not change code.
+# CR_DEEP_CODEX_SANDBOX can give Codex write access, for builds and tests. A reviewer must not change code.
 changed=""
 if [[ $(head_state) != "$head_before" ]]; then
   changed="HEAD moved or the branch changed"

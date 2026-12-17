@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests of codex-review.sh with a fake codex and a fake gh (tests/bin). Needs git, no Codex CLI.
-# Usage: skills/cr-codex/tests/run-tests.sh
+# Usage: skills/cr-deep-codex/tests/run-tests.sh
 
 # Each check passes the result of its condition as $?, on purpose.
 # The backticks in the grep patterns are Markdown, not command substitution.
@@ -9,13 +9,17 @@ set -uo pipefail
 
 tests_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 script="$tests_dir/../codex-review.sh"
-base=$(mktemp -d "${TMPDIR:-/tmp}/cr-codex-tests.XXXXXX")
+base=$(mktemp -d "${TMPDIR:-/tmp}/cr-deep-codex-tests.XXXXXX")
 trap 'rm -rf "$base"' EXIT
 repo=$base/repo
 export PATH="$tests_dir/bin:$PATH"
 export TMPDIR=$base/tmp
 export CODEX_HOME=$base/codex-home
-mkdir -p "$repo" "$TMPDIR" "$CODEX_HOME"
+# The script looks for the Codex skill in ~/.agents/skills: keep the real home out of the tests.
+export HOME=$base/home
+unset CR_DEEP_CODEX_SANDBOX
+mkdir -p "$repo" "$TMPDIR" "$CODEX_HOME" "$HOME/.agents/skills"
+ln -s "$tests_dir/../../../codex/skills/cr-deep" "$HOME/.agents/skills/cr-deep"
 
 git -C "$repo" init -q -b main
 echo one >"$repo/a.txt"
@@ -38,9 +42,23 @@ grep -q 'Codex fake-model, effort high' "$report"; check "reviewer line filled" 
 grep -q '^note: .*review.config.toml not found' <<<"$out"; check "note without a profile" $?
 grep -q '^resume: codex resume -s read-only .*fake-session$' <<<"$out"; check "resume line without a profile" $?
 grep -q ' -s read-only' "$TMPDIR/last-args" && ! grep -q ' -p review' "$TMPDIR/last-args"; check "read-only without a profile" $?
+grep -qF ' -c approval_policy="never"' "$TMPDIR/last-args"; check "codex does not ask for approval" $?
 watch_line=$(grep -n '^watch: tail -f ' <<<"$out" | cut -d: -f1)
 report_line=$(grep -n '^report: ' <<<"$out" | cut -d: -f1)
 [[ -n $watch_line && $watch_line -lt $report_line ]]; check "watch line before the report line" $?
+[[ $(head -n 1 "$TMPDIR/last-prompt") == '$cr-deep --report-in-message' ]]; check "the prompt starts the skill cr-deep" $?
+grep -q '` two$' "$TMPDIR/last-prompt" && ! grep -q '` one$' "$TMPDIR/last-prompt"; check "the prompt lists the commits of the scope" $?
+
+out=$(HOME=$base/empty-home "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 2 ]] && grep -q 'skill cr-deep is not linked: .*codex/skills/cr-deep ' <<<"$out"; check "a missing Codex skill exits 2" $?
+mkdir -p "$base/a b/skills/cr-deep-codex"
+cp "$script" "$base/a b/skills/cr-deep-codex/"
+out=$(HOME=$base/empty-home "$base/a b/skills/cr-deep-codex/codex-review.sh" --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 2 ]] && grep -qF '/a\ b/codex/skills/cr-deep ' <<<"$out"; check "the link command quotes a path with a space" $?
+mkdir -p "$base/codex-home-skill/skills"
+ln -s "$tests_dir/../../../codex/skills/cr-deep" "$base/codex-home-skill/skills/cr-deep"
+out=$(HOME=$base/empty-home CODEX_HOME=$base/codex-home-skill "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
+check "a skill in CODEX_HOME also works" $rc
 
 # The script names the session while Codex still runs: the fake holds until the test sees it.
 hold=$base/hold
@@ -165,21 +183,16 @@ git -C "$repo" switch -q main
 echo 'model_reasoning_effort = "xhigh"' >|"$CODEX_HOME/review.config.toml"
 out=$("$script" --base HEAD~1 "$repo" 2>&1); rc=$?
 ! grep -q '^note:' <<<"$out"; check "no note with a profile" $?
-grep -q ' -p review -s read-only' "$TMPDIR/last-args"; check "read-only with a profile that sets no sandbox" $?
+grep -q ' -p review -s read-only' "$TMPDIR/last-args"; check "read-only with a profile" $?
 grep -q '^resume: codex resume -p review -s read-only .*fake-session$' <<<"$out"; check "resume line with a profile" $?
 
-printf '# sandbox_mode = "danger-full-access"\n' >>"$CODEX_HOME/review.config.toml"
-out=$("$script" --base HEAD~1 "$repo" 2>&1); rc=$?
-grep -q ' -p review -s read-only' "$TMPDIR/last-args"; check "read-only with a commented sandbox_mode" $?
+out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
+grep -q ' -p review -s danger-full-access' "$TMPDIR/last-args"; check "CR_DEEP_CODEX_SANDBOX sets the sandbox" $?
+grep -q '^resume: codex resume -p review -s danger-full-access .*fake-session$' <<<"$out"; check "resume line with CR_DEEP_CODEX_SANDBOX" $?
 
-printf '[sandbox_workspace_write]\nsandbox_mode = "danger-full-access"\n' >>"$CODEX_HOME/review.config.toml"
+echo 'sandbox_mode = "danger-full-access"' >>"$CODEX_HOME/review.config.toml"
 out=$("$script" --base HEAD~1 "$repo" 2>&1); rc=$?
-grep -q ' -p review -s read-only' "$TMPDIR/last-args"; check "read-only with sandbox_mode below a table" $?
-
-printf 'model_reasoning_effort = "xhigh"\n  sandbox_mode = "danger-full-access"\n' >|"$CODEX_HOME/review.config.toml"
-out=$("$script" --base HEAD~1 "$repo" 2>&1); rc=$?
-grep -q ' -p review' "$TMPDIR/last-args" && ! grep -q ' -s ' "$TMPDIR/last-args"; check "the profile sandbox wins when it sets one" $?
-grep -q '^resume: codex resume -p review -C .*fake-session$' <<<"$out"; check "resume line with the profile sandbox" $?
+grep -q ' -p review -s read-only' "$TMPDIR/last-args"; check "read-only also when the profile sets a sandbox" $?
 
 out=$("$script" --help 2>&1); rc=$?
 check "help exits 0" $rc

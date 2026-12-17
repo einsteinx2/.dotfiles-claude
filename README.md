@@ -41,8 +41,8 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 | `/commit` | Splits the uncommitted work into logical, self-contained commits. |
 | `/cr` | Starts one agent that reviews the current branch in one pass. `--fix` applies the fixes. `--model` and `--effort` set the model and the effort of the reviewer. |
 | `/cr-deep` | Reviews the current branch with several parallel agents and writes a report file. Prints the counts by severity and a short overview of the important findings. `--model` and `--effort` set the model and the effort of the review agents. |
-| `/cr-codex` | Starts a review of the current branch by the Codex CLI, a model of another family. Codex writes a report file in the format of `/cr-deep`. `--model` and `--effort` set the Codex model and its reasoning effort. See [Reviews by Codex](#reviews-by-codex). |
-| `/cr-apply` | Applies the findings of a `/cr-deep` or `/cr-codex` report. `--model` and `--effort` set the model and the effort of the fix agents. |
+| `/cr-deep-codex` | Starts a review of the current branch by the Codex CLI, a model of another family. Codex writes a report file in the format of `/cr-deep`. `--model` and `--effort` set the Codex model and its reasoning effort. See [Reviews by Codex](#reviews-by-codex). |
+| `/cr-apply` | Applies the findings of a `/cr-deep` or `/cr-deep-codex` report. `--model` and `--effort` set the model and the effort of the fix agents. |
 | `/pr-comments` | Addresses the open review comments on a pull request. It fixes the valid comments, pushes the fixes, replies to each comment, and resolves each thread. It is the only skill that pushes, and only to the pull request that you start it on. |
 | `/ff-merge` | Rebases a topic worktree branch onto its feature branch, then fast-forwards the feature branch. |
 | `/cleanup-memory` | Reviews and cleans the auto-memory folder of the current project, or of all projects with `--all`. Moves each rule that must always apply into a `CLAUDE.md` file or a rules file. |
@@ -54,8 +54,8 @@ The items depend on each other:
 
 - `workflow.md` uses `/commit` and `/cr`.
 - `/cr` starts the agent `cr-reviewer` (`agents/cr-reviewer.md`).
-- `/cr-apply` reads the report of `/cr-deep` or `/cr-codex`.
-- `/cr-codex` runs the Codex CLI.
+- `/cr-apply` reads the report of `/cr-deep` or `/cr-deep-codex`.
+- `/cr-deep-codex` runs the Codex CLI.
 - `/pr-comments` uses `/commit` and `/cr`.
 - `/dotfiles-models` writes the role file from `examples/agent-roles.local.md`.
 
@@ -67,7 +67,7 @@ The items depend on each other:
   [The hook for file edits in Bash](#the-hook-for-file-edits-in-bash)). On macOS, the Command
   Line Tools supply it together with `git`. Without `python3`, the script installs each other
   item and leaves the hook out.
-- Optional: the [Codex CLI](https://github.com/openai/codex), for `/cr-codex` and for the Codex
+- Optional: the [Codex CLI](https://github.com/openai/codex), for `/cr-deep-codex` and for the Codex
   version of `/cr-deep`.
 - Optional: the [GitHub CLI](https://cli.github.com) `gh`. `/pr-comments` needs it. The review
   skills use it to find the base branch of the open pull request.
@@ -188,49 +188,53 @@ values that the reviewer used. `/cr-deep` and `/cr-apply` print a line
 
 ## Reviews by Codex
 
-`/cr-codex` gets a second opinion from a model of another family. It runs the Codex CLI, and
-Codex changes no code. If Codex changes the checkout anyway, the script prints a warning. Codex
-writes a report file `code-review-<branch>-<date>-codex.md` at the repo root, in the format of
-`/cr-deep`. Claude then validates each finding with `/cr-apply` before it fixes anything.
+`/cr-deep-codex` gets a second opinion from a model of another family. It runs the Codex CLI, and
+Codex runs its own skill `cr-deep` (see
+[The `cr-deep` skill for Codex](#the-cr-deep-skill-for-codex)). Codex changes no code. If Codex
+changes the checkout anyway, the script prints a warning. The script writes the report of Codex
+to a file `code-review-<branch>-<date>-codex.md` at the repo root, in the format of `/cr-deep`.
+Claude then validates each finding with `/cr-apply` before it fixes anything.
 
 Set up Codex once:
 
 1. Install the Codex CLI and run `codex login`.
-2. Add this line to `~/.codex/config.toml`, above the first `[table]`. Codex then reads each
+2. Link the Codex skill `cr-deep`, as
+   [The `cr-deep` skill for Codex](#the-cr-deep-skill-for-codex) shows. If the link is missing,
+   the script stops and prints the commands.
+3. Add this line to `~/.codex/config.toml`, above the first `[table]`. Codex then reads each
    `CLAUDE.md` of the project as it reads an `AGENTS.md`:
 
    ```toml
    project_doc_fallback_filenames = ["CLAUDE.md"]
    ```
 
-3. Make the file `~/.codex/review.config.toml`. `/cr-codex` uses this profile `review`:
+4. Make the file `~/.codex/review.config.toml`. `/cr-deep-codex` uses this profile `review`:
 
    ```toml
    model_reasoning_effort = "xhigh"
-   approval_policy = "never"
    ```
 
-The script runs Codex with a read-only sandbox, also when the base config of Codex gives more
-access. Only a `sandbox_mode` line above the first `[table]` of `~/.codex/review.config.toml`
-changes it. That file is local to one machine. With `sandbox_mode = "danger-full-access"`, Codex can also run builds and
-tests to confirm a finding.
+The script runs Codex with a read-only sandbox, also when the config or the profile gives more
+access. Only the environment variable `CR_DEEP_CODEX_SANDBOX` changes it. With the value
+`danger-full-access`, Codex can also run builds and tests to confirm a finding. Set it only on a
+machine that isolates Codex in another way, for example in the `~/.zshenv` of a VM.
 
-The review prompt tells Codex to read `.claude/rules/<name>.md` when a `CLAUDE.md` names a rule.
-Thus Codex follows the rules of the project with no copy of them for Codex.
+The skill tells Codex to read `.claude/rules/<name>.md` when a `CLAUDE.md` names a rule. Thus
+Codex follows the rules of the project with no copy of them for Codex.
 
 To run the review in a terminal, with no Claude session:
 
 ```sh
-~/.dotfiles-claude/skills/cr-codex/codex-review.sh [--base <ref>] [--effort <level>] [<dir>]
+~/.dotfiles-claude/skills/cr-deep-codex/codex-review.sh [--base <ref>] [--effort <level>] [<dir>]
 ```
 
 The script prints a `watch:` line at the start: a `tail -f` command for the log, which fills
-while Codex works. `/cr-codex` gives you this command too, so you can follow the review live.
+while Codex works. `/cr-deep-codex` gives you this command too, so you can follow the review live.
 
 To run the tests of the script, with a fake `codex` and a fake `gh`:
 
 ```sh
-~/.dotfiles-claude/skills/cr-codex/tests/run-tests.sh
+~/.dotfiles-claude/skills/cr-deep-codex/tests/run-tests.sh
 ```
 
 ### The `cr-deep` skill for Codex
@@ -257,9 +261,11 @@ only the second line to that table:
 max_concurrent_threads_per_session = 12
 ```
 
-Codex must be able to write the report to the repo root. If your Codex config gives no write
-access, add `-s workspace-write` to the command. That sandbox keeps `.git` read-only, so Codex
-cannot commit in it. For `--fix`, use `-s danger-full-access`, which turns the sandbox off.
+In a Codex session, Codex must be able to write the report to the repo root. `/cr-deep-codex`
+does not need this: it passes `--report-in-message`, and the script writes the report. If your
+Codex config gives no write access, add `-s workspace-write` to the command. That sandbox keeps
+`.git` read-only, so Codex cannot commit in it. For `--fix`, use `-s danger-full-access`, which
+turns the sandbox off.
 
 ## The hook for file edits in Bash
 

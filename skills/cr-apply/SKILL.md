@@ -1,11 +1,11 @@
 ---
 name: cr-apply
-description: Validate and apply the findings from a /cr-deep or /cr-codex report file. Groups findings by code area, runs the groups in sequence with 1 to 5 isolated agents per group (parallel agents only for findings in disjoint files, no nested agents), amends fixes into the branch commit that introduced the defect, and marks each finding fixed or skipped in the report. Pass the report path; defaults to the newest code-review-*.md at the repo root. Pass --model / --effort to set the model and the effort of the fix agents (role implementer).
+description: Validate and apply the findings from a /cr-deep or /cr-deep-codex report file. Groups findings by code area, runs the groups in sequence with 1 to 5 isolated agents per group (parallel agents only for findings in disjoint files, no nested agents), amends fixes into the branch commit that introduced the defect, and marks each finding fixed or skipped in the report. Pass the report path; defaults to the newest code-review-*.md at the repo root. Pass --model / --effort to set the model and the effort of the fix agents (role implementer).
 disable-model-invocation: true
 argument-hint: "[report-path] [--group <name>] [--model <alias>] [--effort <level>]"
 ---
 
-Apply the findings from a `/cr-deep` or `/cr-codex` report. You are the **orchestrator**. You
+Apply the findings from a `/cr-deep` or `/cr-deep-codex` report. You are the **orchestrator**. You
 run in the main session. You plan the groups and dispatch 1 to 5 agents per group. You do not read
 source files or diffs yourself. The agents do the work, and only their final messages enter your context.
 

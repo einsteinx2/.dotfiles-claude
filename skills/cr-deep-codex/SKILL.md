@@ -1,12 +1,13 @@
 ---
-name: cr-codex
-description: Deep code review of the current branch + uncommitted changes by the Codex CLI, a model of another family. Codex changes no code and writes a report file in the /cr-deep format to the repo root (untracked). It applies no fixes; /cr-apply applies the report. Pass --model / --effort to set the Codex model and reasoning effort; the default comes from the Codex profile `review`.
+name: cr-deep-codex
+description: Deep code review of the current branch + uncommitted changes by the Codex CLI, a model of another family. Codex runs its own cr-deep skill, changes no code, and the script writes its report in the /cr-deep format to the repo root (untracked). It applies no fixes; /cr-apply applies the report. Pass --model / --effort to set the Codex model and reasoning effort; the default comes from the Codex profile `review`.
 disable-model-invocation: true
 argument-hint: "[--model <codex model>] [--effort <level>] [scope]"
 ---
 
 Run one Codex review and relay its result. Do not review the code yourself, and do not change a
-file in the checkout.
+file in the checkout. Codex runs its own skill `cr-deep` (`codex/skills/cr-deep` of this repo),
+which holds the review instructions.
 
 Arguments: `$ARGUMENTS`
 
@@ -37,8 +38,9 @@ Arguments: `$ARGUMENTS`
    this checkout. If the script exits before it prints the `watch:` line, go to step 5.
 5. If the script prints `nothing to review`, say so and stop.
 6. If the script exits with a non-zero status, report the exit status and the lines it printed.
-   Do not run it again on your own. The script moves an invalid report out of the repo root,
-   so `/cr-apply` does not pick it up.
+   Do not run it again on your own. If the Codex skill is not linked, the script prints the
+   commands that link it: give them to the user, and do not run them. The script moves an
+   invalid report out of the repo root, so `/cr-apply` does not pick it up.
 7. If the script succeeds, it ends with the lines `report:`, `log:`, `session:`, `model:`,
    `effort:`, and `resume:`. Read the report file up to the end of its `## Decisions` section.
    Do not read the findings.
@@ -59,7 +61,7 @@ The final message holds, in this order:
    > `/cr-apply <path>`.
 
 5. The command for follow-up questions to the same Codex session: the `resume:` line of the
-   script, without the `resume: ` prefix. It keeps the profile or the read-only sandbox of the
+   script, without the `resume: ` prefix. It keeps the profile and the sandbox of the
    review. If the script found no session ID, it prints no `resume:` line: leave this item out.
 6. A `## Decisions I made for you` section with the entries of the report's `## Decisions`
    section: the finding ID, the choice in bold, and one sentence on why. Leave out the
@@ -70,15 +72,16 @@ Do not echo the findings, and do not suggest or start any fix.
 
 ### Rules
 
-- Do not pass a sandbox or approval option to the script. The script and the Codex profile
-  `review` set them.
+- Do not pass a sandbox or approval option to the script, and do not set
+  `CR_DEEP_CODEX_SANDBOX`. The user sets that variable.
 - Do not commit, stage, or delete the report file, and do not add it to `.gitignore`.
 - Never push and never open a pull request.
 
 ### Setup
 
-The script works with the default Codex config. Two optional settings in `$CODEX_HOME`
-(default `~/.codex`) make the review better:
+The script needs the Codex skill `cr-deep`, linked into `~/.agents/skills` (see the README).
+It works with the default Codex config. Two optional settings in `$CODEX_HOME` (default
+`~/.codex`) make the review better:
 
 - In `config.toml`, above the first `[table]`:
   `project_doc_fallback_filenames = ["CLAUDE.md"]`. Codex then loads each `CLAUDE.md` as it
@@ -87,10 +90,9 @@ The script works with the default Codex config. Two optional settings in `$CODEX
 
   ```toml
   model_reasoning_effort = "xhigh"
-  approval_policy = "never"
   ```
 
-The script runs Codex with a read-only sandbox, also when the base config of Codex gives more
-access. Only a `sandbox_mode` line above the first `[table]` of `review.config.toml` changes it.
-That file is local to one machine. With `sandbox_mode = "danger-full-access"`, Codex can also run builds and tests to
-confirm a finding.
+The script runs Codex with a read-only sandbox, also when the config or the profile gives more
+access. Only the environment variable `CR_DEEP_CODEX_SANDBOX` changes it. With the value
+`danger-full-access`, Codex can also run builds and tests to confirm a finding. Set it only on a
+machine that isolates Codex in another way, for example in the `~/.zshenv` of a VM.
