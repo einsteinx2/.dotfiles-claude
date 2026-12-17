@@ -195,7 +195,7 @@ Commit rules for single mode:
    `git log -L`, limited to `<MERGE_BASE>..HEAD`.
    - If the lines come from a commit in that range, stage only that fix, run
      `git commit --fixup=<sha>`, and fold it at once with
-     `GIT_SEQUENCE_EDITOR=: git rebase --autosquash <MERGE_BASE>`.
+     `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <MERGE_BASE>`.
    - If the lines are older than that range, or the fix is new code with no single introducing
      commit, create a normal commit on top of the branch.
    - One fixup or one commit per independent fix. Never stage an unrelated change into a fixup.
