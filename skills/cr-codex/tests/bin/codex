@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Fake codex for the tests of codex-review.sh. Writes a report to the -o path.
+# Fake codex for the tests of codex-review.sh. Writes a report to the -o path, and its PID to
+# $TMPDIR/codex.pid.
 # FAKE_TOUCH=<path>: also write this file, to trigger the guard.
 # FAKE_SWITCH=1: also create and check out a new branch at HEAD, to trigger the guard.
 # FAKE_FAIL=1: exit 1 and write no report.
 # FAKE_NO_SUMMARY=1: write a report with no '## Summary' section.
 # FAKE_MANY_MODEL=1: print many more 'model:' lines after the header.
+# FAKE_HOLD=<path>: after the header, wait until this file exists (at most 30 s).
 printf '%s\n' "$*" >|"$TMPDIR/last-args"
+echo $$ >|"$TMPDIR/codex.pid"
 out=""
 dir=""
 while [[ $# -gt 0 ]]; do
@@ -19,6 +22,12 @@ cat >/dev/null
 echo "model: fake-model"
 echo "reasoning effort: high"
 echo "session id: fake-session"
+if [[ -n ${FAKE_HOLD:-} ]]; then
+  for ((i = 0; i < 300; i++)); do
+    [[ -e $FAKE_HOLD ]] && break
+    sleep 0.1
+  done
+fi
 if [[ -n ${FAKE_MANY_MODEL:-} ]]; then
   for ((i = 0; i < 200000; i++)); do echo "model: other-$i"; done
 fi

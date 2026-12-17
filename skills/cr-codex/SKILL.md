@@ -29,16 +29,20 @@ Arguments: `$ARGUMENTS`
    ```
 
    An `xhigh` review takes 5 to 30 minutes. Until the script exits, do not edit a file and do
-   not run a git command that writes in this checkout. End your turn, or do work that changes
-   nothing in this checkout.
-4. If the script prints `nothing to review`, say so and stop.
-5. If the script exits with a non-zero status, report the exit status and the lines it printed.
+   not run a git command that writes in this checkout.
+4. Tell the user how to follow the review live. Read the output file of the background task
+   until it holds the `watch:` line (it comes in the first seconds), and wait up to one minute
+   more for the `session:` line. Give the user the `watch:` command without the `watch: `
+   prefix, and the session ID if it came. Then end your turn, or do work that changes nothing in
+   this checkout. If the script exits before it prints the `watch:` line, go to step 5.
+5. If the script prints `nothing to review`, say so and stop.
+6. If the script exits with a non-zero status, report the exit status and the lines it printed.
    Do not run it again on your own. The script moves an invalid report out of the repo root,
    so `/cr-apply` does not pick it up.
-6. If the script succeeds, it prints the lines `report:`, `log:`, `session:`, `model:`,
+7. If the script succeeds, it ends with the lines `report:`, `log:`, `session:`, `model:`,
    `effort:`, and `resume:`. Read the report file up to the end of its `## Decisions` section.
    Do not read the findings.
-7. If the script prints a `warning:` line, Codex changed the checkout. Run `git status` and
+8. If the script prints a `warning:` line, Codex changed the checkout. Run `git status` and
    `git reflog -5`, and put the result first in the final message. Do not undo the change on
    your own.
 

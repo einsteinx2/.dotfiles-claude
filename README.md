@@ -220,6 +220,9 @@ To run the review in a terminal, with no Claude session:
 ~/.dotfiles-claude/skills/cr-codex/codex-review.sh [--base <ref>] [--effort <level>] [<dir>]
 ```
 
+The script prints a `watch:` line at the start: a `tail -f` command for the log, which fills
+while Codex works. `/cr-codex` gives you this command too, so you can follow the review live.
+
 To run the tests of the script, with a fake `codex`:
 
 ```sh

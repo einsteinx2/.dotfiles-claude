@@ -37,6 +37,45 @@ grep -q 'Codex fake-model, effort high' "$report"; check "reviewer line filled" 
 grep -q '^note: .*review.config.toml not found' <<<"$out"; check "note without a profile" $?
 grep -q '^resume: codex resume -s read-only .*fake-session$' <<<"$out"; check "resume line without a profile" $?
 grep -q ' -s read-only' "$TMPDIR/last-args" && ! grep -q ' -p review' "$TMPDIR/last-args"; check "read-only without a profile" $?
+watch_line=$(grep -n '^watch: tail -f ' <<<"$out" | cut -d: -f1)
+report_line=$(grep -n '^report: ' <<<"$out" | cut -d: -f1)
+[[ -n $watch_line && $watch_line -lt $report_line ]]; check "watch line before the report line" $?
+
+# The script names the session while Codex still runs: the fake holds until the test sees it.
+hold=$base/hold
+early=$base/early.out
+FAKE_HOLD=$hold "$script" --base HEAD~1 "$repo" >|"$early" 2>&1 &
+script_pid=$!
+seen=1
+for ((i = 0; i < 300; i++)); do
+  if grep -q '^session: fake-session$' "$early"; then seen=0; break; fi
+  sleep 0.1
+done
+! grep -q '^report: ' "$early"; still_running=$?
+touch "$hold"
+wait "$script_pid"; rc=$?
+check "session line while codex runs" $seen
+check "no report line before codex ends" $still_running
+check "held run exits 0" $rc
+
+# A stopped script stops its Codex run too.
+rm -f "$hold"
+FAKE_HOLD=$hold "$script" --base HEAD~1 "$repo" >|"$early" 2>&1 &
+script_pid=$!
+for ((i = 0; i < 300; i++)); do
+  if grep -q '^session: fake-session$' "$early"; then break; fi
+  sleep 0.1
+done
+codex_pid=$(<"$TMPDIR/codex.pid")
+kill -TERM "$script_pid"
+wait "$script_pid" 2>/dev/null
+stopped=1
+for ((i = 0; i < 50; i++)); do
+  if ! kill -0 "$codex_pid" 2>/dev/null; then stopped=0; break; fi
+  sleep 0.1
+done
+check "a stopped script stops codex" $stopped
+touch "$hold"
 
 out=$("$script" --model gpt-x --effort low --base HEAD~1 "$repo" 2>&1); rc=$?
 grep -qF ' -m gpt-x -c model_reasoning_effort="low"' "$TMPDIR/last-args"; check "model and effort reach codex" $?

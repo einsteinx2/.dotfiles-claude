@@ -9,8 +9,10 @@
 # The Codex profile `review` ($CODEX_HOME/review.config.toml) sets the default effort.
 # The sandbox is read-only, unless that profile sets `sandbox_mode`.
 #
-# Output: the lines `report:`, `log:`, `session:`, `model:`, `effort:`, and `resume:`, and a line
-# `warning:` if Codex moved HEAD, switched the branch, or changed the working tree.
+# Output at the start: `log:` and `watch:` (a `tail -f` command for the log), then `session:` if
+# Codex names its session in 2 minutes. At the end: the lines `report:`, `log:`, `session:`,
+# `model:`, `effort:`, and `resume:`, and a line `warning:` if Codex moved HEAD, switched the
+# branch, or changed the working tree.
 # Exit 1: Codex failed or wrote no valid report. The log file holds the transcript.
 # Exit 2: bad arguments, no codex, no git repository, or no base.
 
@@ -44,7 +46,8 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     -h | --help)
-      sed -n '2,16p' "$0"
+      # The header comment, up to the first empty line.
+      awk 'NR > 1 && /^$/ { exit } NR > 1' "$0"
       exit 0
       ;;
     -*)
@@ -117,7 +120,9 @@ tmp_dir=${tmp_dir%/}
 log=$(mktemp "$tmp_dir/codex-review-$safe_branch-$stamp.XXXXXX")
 prompt=$(mktemp "$tmp_dir/codex-review-prompt.XXXXXX")
 tmp_report=""
-trap 'rm -f "$prompt" ${tmp_report:+"$tmp_report"}' EXIT
+codex_pid=""
+# A stopped script stops its Codex run too.
+trap 'rm -f "$prompt" ${tmp_report:+"$tmp_report"}; if [[ -n $codex_pid ]]; then kill "$codex_pid" 2>/dev/null || true; fi' EXIT
 
 {
   cat "$prompt_file"
@@ -189,8 +194,29 @@ tree_state() {
 head_before=$(head_state)
 tree_before=$(tree_state)
 
+# awk stops at the first match. A `sed | head` pipe can die of SIGPIPE under pipefail.
+first_value() { # prefix
+  awk -v p="$1" 'index($0, p) == 1 { print substr($0, length(p) + 1); exit }' "$log"
+}
+
+# The log fills while Codex works, so a person can follow the review live.
+echo "log: $log"
+printf 'watch: tail -f %q\n' "$log"
+codex "${args[@]}" - <"$prompt" >|"$log" 2>&1 &
+codex_pid=$!
+# Codex names its session in the first lines of the log. Wait up to 2 minutes for it.
+for ((i = 0; i < 120; i++)); do
+  early_session=$(first_value 'session id: ')
+  if [[ -n $early_session ]]; then
+    echo "session: $early_session"
+    break
+  fi
+  kill -0 "$codex_pid" 2>/dev/null || break
+  sleep 1
+done
 status=0
-codex "${args[@]}" - <"$prompt" >|"$log" 2>&1 || status=$?
+wait "$codex_pid" || status=$?
+codex_pid=""
 
 # The profile can give Codex write access, for builds and tests. A reviewer must not change code.
 changed=""
@@ -204,10 +230,6 @@ if [[ -n $changed ]]; then
   warning="warning: Codex changed the checkout ($changed). Check git status and git reflog."
 fi
 
-# awk stops at the first match. A `sed | head` pipe can die of SIGPIPE under pipefail.
-first_value() { # prefix
-  awk -v p="$1" 'index($0, p) == 1 { print substr($0, length(p) + 1); exit }' "$log"
-}
 used_model=$(first_value 'model: ')
 used_effort=$(first_value 'reasoning effort: ')
 session=$(first_value 'session id: ')
