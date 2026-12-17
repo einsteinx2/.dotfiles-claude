@@ -647,7 +647,7 @@
       <li><b>No rewrite of the base branch</b><span>Amends and fixups target only commits after the merge base with the base of the pull request, or with the default branch if there is no pull request.</span></li>
       <li><b>Backup before bulk fixes</b><span><code>/cr-apply</code> creates a backup branch, and prints the restore command at the end.</span></li>
       <li><b>No shared stash</b><span><code>/cr-apply</code> and <code>/ff-merge</code> never use <code>git stash</code>. All worktrees share one stash stack.</span></li>
-      <li><b>Questions come to you</b><span>Design choices and risky fixes go into the report. Claude asks before it applies them.</span></li>
+      <li><b>Decisions come to you</b><span>Claude applies the recommended choice and lists it at the end, so you can change it. A fix that is too risky, or that needs work outside the diff, stays open in the report.</span></li>
     </ul>
   </div>
 </section>
