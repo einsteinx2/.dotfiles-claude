@@ -248,6 +248,15 @@ Then start Codex in the repository with `codex -p review`, and type `$cr-deep`. 
 `--fix` and a scope, for example `$cr-deep only the last 3 commits`. The review agents use the
 model and the effort of the session.
 
+By default, Codex runs only a few agents at the same time, and the others wait. To run up to 12,
+add this to the end of `~/.codex/config.toml`. If the file already has an `[agents]` table, add
+only the second line to that table:
+
+```toml
+[agents]
+max_concurrent_threads_per_session = 12
+```
+
 Codex must be able to write the report to the repo root. If your Codex config gives no write
 access, add `-s workspace-write` to the command. That sandbox keeps `.git` read-only, so Codex
 cannot commit in it. For `--fix`, use `-s danger-full-access`, which turns the sandbox off.
