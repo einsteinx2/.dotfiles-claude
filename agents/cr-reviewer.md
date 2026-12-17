@@ -29,8 +29,8 @@ A command that breaks these rules stops the review with a permission prompt.
 
 ### Scope
 Review:
-1. Commits on the current branch that are ahead of its upstream (fallback to main/master if no upstream)
-2. All uncommitted and staged changes in the working tree
+1. Commits on the current branch since its merge base with the base branch. The base branch is the base of the open pull request of the branch. With no pull request, it is the default branch of `origin`, then the local main/master. Do not use the upstream of the branch: after a push, the branch has no commits ahead of it.
+2. All staged, unstaged, and untracked changes in the working tree, except `code-review-*.md` files at the repo root
 
 If the arguments give a narrower scope, for example "review only the last N commits", review that scope only.
 

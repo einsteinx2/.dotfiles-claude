@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Tests of codex-review.sh with a fake codex (tests/bin/codex). Needs git, no Codex CLI.
+# Tests of codex-review.sh with a fake codex and a fake gh (tests/bin). Needs git, no Codex CLI.
 # Usage: skills/cr-codex/tests/run-tests.sh
 
 # Each check passes the result of its condition as $?, on purpose.
-# shellcheck disable=SC2319
+# The backticks in the grep patterns are Markdown, not command substitution.
+# shellcheck disable=SC2319,SC2016
 set -uo pipefail
 
 tests_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -128,6 +129,38 @@ out=$("$script" --base no-such-ref "$repo" 2>&1); rc=$?
 
 out=$("$script" "$TMPDIR" 2>&1); rc=$?
 [[ $rc == 2 ]]; check "no git repository exits 2" $?
+
+# The default base. The branch is pushed, so it has no commits ahead of its upstream.
+git init -q --bare -b main "$base/origin.git"
+git -C "$repo" remote add origin "$base/origin.git"
+git -C "$repo" push -q origin main 2>/dev/null
+git -C "$repo" remote set-head origin main
+git -C "$repo" switch -q -c batch
+git -C "$repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m three
+git -C "$repo" push -q -u origin batch 2>/dev/null
+git -C "$repo" switch -q -c topic
+git -C "$repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m four
+git -C "$repo" push -q -u origin topic 2>/dev/null
+out=$("$script" "$repo" 2>&1); rc=$?
+check "a pushed branch has commits to review" $rc
+grep -qF -- '- Base: `origin/main`' "$TMPDIR/last-prompt" && grep -q 'three$' "$TMPDIR/last-prompt"; check "default base is the default branch of origin" $?
+out=$(FAKE_PR_BASE="batch" "$script" "$repo" 2>&1); rc=$?
+grep -qF -- '- Base: `origin/batch`' "$TMPDIR/last-prompt" && ! grep -q 'three$' "$TMPDIR/last-prompt"; check "the base of the pull request wins" $?
+out=$(FAKE_PR_BASE="not-fetched" "$script" "$repo" 2>&1); rc=$?
+[[ $rc == 2 ]] && grep -q 'base not-fetched is not fetched' <<<"$out"; check "a pull request base that is not fetched exits 2" $?
+git -C "$repo" switch -q --detach topic
+out=$("$script" "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -qF -- '- Base: `origin/main`' "$TMPDIR/last-prompt"; check "default base with a detached HEAD" $?
+git -C "$repo" switch -q topic
+git -C "$repo" remote remove origin
+out=$(FAKE_PR_BASE="batch" "$script" "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -qF -- '- Base: `batch`' "$TMPDIR/last-prompt"; check "a local pull request base without origin" $?
+# The system path has no gh on macOS, and its bash is 3.2.
+mkdir "$base/no-gh"
+ln -s "$tests_dir/bin/codex" "$base/no-gh/codex"
+out=$(PATH="$base/no-gh:/usr/bin:/bin" "$script" "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -qF -- '- Base: `main`' "$TMPDIR/last-prompt"; check "default base with no gh and no remote" $?
+git -C "$repo" switch -q main
 
 echo 'model_reasoning_effort = "xhigh"' >|"$CODEX_HOME/review.config.toml"
 out=$("$script" --base HEAD~1 "$repo" 2>&1); rc=$?

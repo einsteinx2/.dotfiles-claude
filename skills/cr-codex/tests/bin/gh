@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Fake gh for the tests of codex-review.sh. Answers `gh pr view` with the base branch in
+# $FAKE_PR_BASE. Without it, there is no pull request: exit 1.
+[[ -n ${FAKE_PR_BASE:-} ]] || exit 1
+echo "$FAKE_PR_BASE"

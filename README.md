@@ -69,6 +69,8 @@ The items depend on each other:
   item and leaves the hook out.
 - Optional: the [Codex CLI](https://github.com/openai/codex), for `/cr-codex` and for the Codex
   version of `/cr-deep`.
+- Optional: the [GitHub CLI](https://cli.github.com) `gh`. `/pr-comments` needs it. The review
+  skills use it to find the base branch of the open pull request.
 
 ## Install
 
@@ -225,7 +227,7 @@ To run the review in a terminal, with no Claude session:
 The script prints a `watch:` line at the start: a `tail -f` command for the log, which fills
 while Codex works. `/cr-codex` gives you this command too, so you can follow the review live.
 
-To run the tests of the script, with a fake `codex`:
+To run the tests of the script, with a fake `codex` and a fake `gh`:
 
 ```sh
 ~/.dotfiles-claude/skills/cr-codex/tests/run-tests.sh

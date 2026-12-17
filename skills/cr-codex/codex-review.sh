@@ -4,8 +4,9 @@
 # Usage: codex-review.sh [--model <model>] [--effort <level>] [--base <ref>] [--scope <text>] [<dir>]
 #
 # <dir> is a directory in the repository to review. The default is the current directory.
-# The review covers <base>..HEAD and the uncommitted changes. The default base is the upstream of
-# the branch, else origin/main, origin/master, main, or master.
+# The review covers <base>..HEAD and the uncommitted changes. The default base is the base of the
+# open pull request of the branch (if gh finds one), else the default branch of origin, else
+# origin/main, origin/master, main, or master.
 # The Codex profile `review` ($CODEX_HOME/review.config.toml) sets the default effort.
 # The sandbox is read-only, unless that profile sets `sandbox_mode`.
 #
@@ -14,7 +15,8 @@
 # `model:`, `effort:`, and `resume:`, and a line `warning:` if Codex moved HEAD, switched the
 # branch, or changed the working tree.
 # Exit 1: Codex failed or wrote no valid report. The log file holds the transcript.
-# Exit 2: bad arguments, no codex, no git repository, or no base.
+# Exit 2: bad arguments, no codex, no git repository, no base, or a pull request base that is not
+# fetched.
 
 # The backticks in the printf formats are Markdown, not command substitution.
 # shellcheck disable=SC2016
@@ -77,18 +79,33 @@ fi
 branch=$(git -C "$root" rev-parse --abbrev-ref HEAD)
 
 if [[ -z $base_ref ]]; then
-  for ref in '@{upstream}' origin/main origin/master main master; do
+  # The upstream of the branch is no base: after a push, the branch has no commits ahead of it.
+  pr_base=""
+  if command -v gh >/dev/null 2>&1; then
+    pr_base=$(cd "$root" && gh pr view --json baseRefName,state \
+      --jq 'select(.state == "OPEN") | .baseRefName' 2>/dev/null </dev/null) || pr_base=""
+  fi
+  refs=(origin/HEAD origin/main origin/master main master)
+  if [[ -n $pr_base ]]; then
+    refs=("origin/$pr_base" "$pr_base")
+  fi
+  for ref in "${refs[@]}"; do
     if git -C "$root" rev-parse --verify --quiet "$ref^{commit}" >/dev/null; then
       base_ref=$ref
       break
     fi
   done
+  if [[ -z $base_ref && -n $pr_base ]]; then
+    # Another base would add the commits of the base branch to the review.
+    echo "the pull request base $pr_base is not fetched: run 'git fetch origin $pr_base:refs/remotes/origin/$pr_base', or pass --base <ref>" >&2
+    exit 2
+  fi
   if [[ -z $base_ref ]]; then
     echo "no base found: pass --base <ref>" >&2
     exit 2
   fi
-  if [[ $base_ref == '@{upstream}' ]]; then
-    base_ref=$(git -C "$root" rev-parse --abbrev-ref '@{upstream}')
+  if [[ $base_ref == origin/HEAD ]]; then
+    base_ref=$(git -C "$root" rev-parse --abbrev-ref origin/HEAD)
   fi
 elif ! git -C "$root" rev-parse --verify --quiet "$base_ref^{commit}" >/dev/null; then
   echo "not a commit: $base_ref" >&2
