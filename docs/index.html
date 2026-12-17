@@ -644,7 +644,7 @@
     <ul class="guards">
       <li><b>No push, no pull request</b><span>The workflow never pushes and never opens a pull request on its own. You validate and push. There are two exceptions. <code>/pr-comments</code>: you start it for one pull request, and it pushes its fixes to that branch. A CI fix: you ask Claude to fix the CI failure of an open pull request, and it pushes the fix to that branch.</span></li>
       <li><b>No commits on the default branch</b><span><code>/commit</code> creates a branch first.</span></li>
-      <li><b>No rewrite of main</b><span>Amends and fixups target only commits after the merge base.</span></li>
+      <li><b>No rewrite of the base branch</b><span>Amends and fixups target only commits after the merge base with the base of the pull request, or with the default branch if there is no pull request.</span></li>
       <li><b>Backup before bulk fixes</b><span><code>/cr-apply</code> creates a backup branch, and prints the restore command at the end.</span></li>
       <li><b>No shared stash</b><span><code>/cr-apply</code> and <code>/ff-merge</code> never use <code>git stash</code>. All worktrees share one stash stack.</span></li>
       <li><b>Questions come to you</b><span>Design choices and risky fixes go into the report. Claude asks before it applies them.</span></li>

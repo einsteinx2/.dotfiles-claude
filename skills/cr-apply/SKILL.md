@@ -30,8 +30,11 @@ Arguments: `$ARGUMENTS`
 - Refuse to run on the default branch (`main` or `master`).
 - Refuse if `git status --porcelain` shows staged or unstaged changes to tracked files.
   Untracked files are fine.
-- Record `MERGE_BASE=$(git merge-base main HEAD)` (fall back to `master`). Every amend target
-  must be inside `$MERGE_BASE..HEAD`. A commit in main is never rewritten.
+- Find the base branch: the base of the open pull request of the branch. With no pull request,
+  it is the default branch of `origin`, then the local `main` or `master`. Use the copy on
+  `origin` if there is one. If the base of the pull request is not fetched, stop and say so.
+- Record `MERGE_BASE=$(git merge-base <base branch> HEAD)`. Every amend target must be inside
+  `$MERGE_BASE..HEAD`. A commit in the base branch is never rewritten.
 
 ### Phase 0a: backup branch (once per report)
 
@@ -78,7 +81,7 @@ Otherwise, read the report once and build the plan:
 ## Fix plan
 
 Backup branch: `<name>`
-Merge base: `<sha>`
+Merge base: `<sha>` (with `<base branch>`)
 
 | # | Group | Findings | Slices | Status |
 |---|---|---|---|---|
@@ -193,13 +196,13 @@ Commit rules for single mode:
    - If the lines come from a commit in that range, stage only that fix, run
      `git commit --fixup=<sha>`, and fold it at once with
      `GIT_SEQUENCE_EDITOR=: git rebase --autosquash <MERGE_BASE>`.
-   - If the lines are already in main, or the fix is new code with no single introducing
+   - If the lines are older than that range, or the fix is new code with no single introducing
      commit, create a normal commit on top of the branch.
    - One fixup or one commit per independent fix. Never stage an unrelated change into a fixup.
 4. Conflicts. Fold each fixup before you start the next fix, so a conflict always involves the
    top commit. If the rebase stops on a conflict: run `git rebase --abort`, then turn the fixup
    into a normal commit with `git commit --amend -m "<message>"`. Continue with the next fix.
-   Never rewrite a commit that is in main. Never use `git stash` (the stash stack is shared).
+   Never rewrite a commit outside that range. Never use `git stash` (the stash stack is shared).
 ```
 
 Commit rules for slice mode:
@@ -220,7 +223,7 @@ Commit rules for slice mode:
    - If the lines come from a commit in that range, stage only that fix and run
      `git commit --fixup=<sha> -m "<message>"`. Write `<message>` as a complete, normal commit
      message for the fix. The orchestrator uses it if the fixup does not fold.
-   - If the lines are already in main, or the fix is new code with no single introducing
+   - If the lines are older than that range, or the fix is new code with no single introducing
      commit, create a normal commit.
    - One fixup or one commit per independent fix. Never stage an unrelated change into a fixup.
    - Do NOT run `git rebase`. Leave each `fixup!` commit in place. The orchestrator folds the
@@ -268,7 +271,7 @@ When no `open` group remains, or when a `--group` run finishes its group, report
 ### Rules
 
 - Never push. Never open a pull request. The user validates and pushes.
-- Never rewrite a commit that is in main.
+- Never rewrite a commit that is in the base branch.
 - Never use bare `git stash`.
 - Never run two agents in the same checkout at the same time. Parallel agents use one worktree
   each.
