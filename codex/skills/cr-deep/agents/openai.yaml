@@ -1,0 +1,6 @@
+interface:
+  display_name: "Deep code review"
+  short_description: "Multi-agent review of the current branch"
+
+policy:
+  allow_implicit_invocation: false

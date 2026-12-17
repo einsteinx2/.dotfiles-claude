@@ -5,7 +5,8 @@ shows how the workflow works and why.
 
 This repo holds user-level Claude Code files: skills, rules, agents, and one hook. `install.sh`
 links each item into `~/.claude` and adds the hook to `~/.claude/settings.json`. Your own
-`CLAUDE.md`, skills, rules, and agents stay in place.
+`CLAUDE.md`, skills, rules, and agents stay in place. The repo also holds one skill for the Codex
+CLI, which you link yourself. See [The `cr-deep` skill for Codex](#the-cr-deep-skill-for-codex).
 
 ## What you get
 
@@ -66,7 +67,8 @@ The items depend on each other:
   [The hook for file edits in Bash](#the-hook-for-file-edits-in-bash)). On macOS, the Command
   Line Tools supply it together with `git`. Without `python3`, the script installs each other
   item and leaves the hook out.
-- Optional: the [Codex CLI](https://github.com/openai/codex), for `/cr-codex`.
+- Optional: the [Codex CLI](https://github.com/openai/codex), for `/cr-codex` and for the Codex
+  version of `/cr-deep`.
 
 ## Install
 
@@ -229,6 +231,25 @@ To run the tests of the script, with a fake `codex`:
 ~/.dotfiles-claude/skills/cr-codex/tests/run-tests.sh
 ```
 
+### The `cr-deep` skill for Codex
+
+`codex/skills/cr-deep` is the Codex version of `/cr-deep`, for use in a Codex session. It starts
+several review agents and writes a report that `/cr-apply` can read. `install.sh` does not link
+it. Link it once:
+
+```sh
+mkdir -p ~/.agents/skills
+ln -s ~/.dotfiles-claude/codex/skills/cr-deep ~/.agents/skills/cr-deep
+```
+
+Then start Codex in the repository with `codex -p review`, and type `$cr-deep`. You can add
+`--fix` and a scope, for example `$cr-deep only the last 3 commits`. The review agents use the
+model and the effort of the session.
+
+Codex must be able to write the report to the repo root. If your Codex config gives no write
+access, add `-s workspace-write` to the command. That sandbox keeps `.git` read-only, so Codex
+cannot commit in it. For `--fix`, use `-s danger-full-access`, which turns the sandbox off.
+
 ## The hook for file edits in Bash
 
 `bash-tool.md` tells Claude to change files with its Edit and Write tools. A rule is text, and
@@ -323,7 +344,8 @@ mv ~/.claude/backups/dotfiles-claude/<timestamp>-<pid>/skills/commit ~/.claude/s
 ```
 
 The script removes each link that points into this repo, and the entry of the hook in
-`settings.json`. It does not touch other items or the backups.
+`settings.json`. It does not touch other items or the backups. If you linked the `cr-deep` skill
+for Codex, remove that link yourself: `rm ~/.agents/skills/cr-deep`.
 
 ## Add or delete an item
 
