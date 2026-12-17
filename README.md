@@ -42,7 +42,7 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 | `/cr` | Starts one agent that reviews the current branch in one pass. `--fix` applies the fixes. `--model` and `--effort` set the model and the effort of the reviewer. |
 | `/cr-deep` | Reviews the current branch with several parallel agents and writes a report file. Prints the counts by severity and a short overview of the important findings. `--model` and `--effort` set the model and the effort of the review agents. |
 | `/cr-deep-codex` | Starts a review of the current branch by the Codex CLI, a model of another family. Codex writes a report file in the format of `/cr-deep`. `--model` and `--effort` set the Codex model and its reasoning effort. See [Reviews by Codex](#reviews-by-codex). |
-| `/cr-apply` | Applies the findings of a `/cr-deep` or `/cr-deep-codex` report. `--model` and `--effort` set the model and the effort of the fix agents. |
+| `/cr-apply` | Applies the findings of a `/cr-deep` or `/cr-deep-codex` report with up to 6 parallel fix agents. `--parallel` sets the number of agents. `--model` and `--effort` set the model and the effort of the fix agents. |
 | `/pr-comments` | Addresses the open review comments on a pull request. It fixes the valid comments, pushes the fixes, replies to each comment, and resolves each thread. It is the only skill that pushes, and only to the pull request that you start it on. |
 | `/ff-merge` | Rebases a topic worktree branch onto its feature branch, then fast-forwards the feature branch. |
 | `/cleanup-memory` | Reviews and cleans the auto-memory folder of the current project, or of all projects with `--all`. Moves each rule that must always apply into a `CLAUDE.md` file or a rules file. |

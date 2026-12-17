@@ -685,15 +685,17 @@
         <h3><code>/cr-apply</code> applies</h3>
         <ol class="pipe t">
           <li>It creates a backup branch.</li>
-          <li>It groups the findings by code area and runs the groups in sequence.</li>
-          <li>Each group gets 1 to 5 agents. Parallel agents work in separate worktrees, on separate files.</li>
+          <li>It splits the findings into slices by code area and by file.</li>
+          <li>Up to 6 agents work at the same time, each in its own worktree. Two slices with a common file never run at the same time.</li>
+          <li>When an agent finishes, the orchestrator integrates its slice at once and starts the next slice.</li>
+          <li>The agents run only light checks. The orchestrator runs the full build and the tests on each batch of slices, one batch at a time, and fixes the failures.</li>
           <li>Each agent checks each finding against the current code before it fixes it.</li>
           <li>Each fix is a <code>fixup!</code> commit, folded with autosquash into the commit that introduced the defect.</li>
           <li>It writes a status for each finding into the report.</li>
         </ol>
       </div>
     </div>
-    <p class="callout small">Why two sessions: you can read the report before anything changes. A stopped run continues at the next open group. A finding that is wrong gets no fix.</p>
+    <p class="callout small">Why two sessions: you can read the report before anything changes. A stopped run continues at the open slices. A finding that is wrong gets no fix.</p>
     <p class="callout small"><strong>A second model family:</strong> <code>/cr-deep-codex</code> runs the same review in the Codex CLI. Codex changes no code. It writes <code>code-review-&lt;branch&gt;-&lt;date&gt;-codex.md</code> in the same format, and <code>/cr-apply</code> applies it. Claude checks each finding of the other model before it fixes it.</p>
   </div>
 </section>
