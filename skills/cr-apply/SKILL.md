@@ -141,11 +141,17 @@ Thus each slice agent works in its own git worktree, and no slice agent rebases.
 5. Integrate the slices into the branch. Run from the repo root:
    `${CLAUDE_SKILL_DIR}/integrate-slices.sh <MERGE_BASE> <GROUP_BASE> cr-apply/g<N>-s1 cr-apply/g<N>-s2 ...`
    The script is `integrate-slices.sh` in the directory of this skill (`${CLAUDE_SKILL_DIR}`).
-   It cherry-picks each slice commit in order and folds each `fixup!` commit at once. If a fold conflicts, it keeps the fix as a normal commit on top of
-   the branch. It prints one line for each slice commit.
+   It cherry-picks each slice commit in order and folds each `fixup!` commit at once. If a fold
+   conflicts, it keeps the fix as a normal commit on top of the branch. It prints one line for
+   each slice commit.
 6. If the script exits with a non-zero status, a cherry-pick failed. Keep the worktrees and the
    slice branches. Set the group's row to `failed(<reason>)`, stop, and report the script output.
-7. If the script succeeds, remove each worktree and each slice branch:
+7. Fold what the script left on top. For each `on-top(fold conflict)` line, fold that commit
+   into its target by hand: an interactive rebase with a `fixup` line after the target, with
+   each conflict resolved. Check each plain `on-top` commit against the commit placement rule;
+   if a commit of the range fits it, fold it the same way. Keep a commit on top only for the
+   reasons of that rule, or if the resolution would change the meaning of a later commit.
+8. Remove each worktree and each slice branch:
    `git worktree remove --force <path>` and `git branch -D cr-apply/g<N>-s<K>`.
 
 #### Rule block for the agent prompt
@@ -177,8 +183,8 @@ agent, or finder. Do not use any multi-agent orchestration. One agent does this 
 6. Never push. Never open a pull request.
 7. Final message. This is the only thing the orchestrator sees. Include, in this order:
    - one line per finding ID: the status and a short detail,
-   - the subjects of the commits you amended or targeted with a fixup, and the subjects of the
-     new normal commits,
+   - the subjects of the commits you amended or targeted with a fixup, and the subject of each
+     new normal commit with its reason: older code, or no commit of the range fits,
    - the checks you ran and their results, verbatim where short,
    - the decisions you made, one numbered entry each: the finding ID, the choice in bold, one
      sentence on why, and `Rejected:` with each option not taken and its reason in a few words.
@@ -191,18 +197,25 @@ agent, or finder. Do not use any multi-agent orchestration. One agent does this 
 Commit rules for single mode:
 
 ```
-3. Commit placement. Find the commit that introduced the defective lines with `git blame` or
-   `git log -L`, limited to `<MERGE_BASE>..HEAD`.
-   - If the lines come from a commit in that range, stage only that fix, run
-     `git commit --fixup=<sha>`, and fold it at once with
-     `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <MERGE_BASE>`.
-   - If the lines are older than that range, or the fix is new code with no single introducing
-     commit, create a normal commit on top of the branch.
+3. Commit placement. Amend first: a fix of code that this branch adds goes into the commit that
+   it belongs to. A new commit is the fallback.
+   - Find the target in `<MERGE_BASE>..HEAD`. For a defect, it is the commit that introduced
+     the lines (`git blame`, `git log -L`). For a new test, a guard, or a doc fix of code of the
+     branch, it is the commit of the feature that the fix completes.
+   - With a target, stage only that fix, run `git commit --fixup=<sha>`, and fold it at once
+     with `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <MERGE_BASE>`. If the fix spans
+     several commits, split it into one fixup per commit when each part makes sense alone;
+     else target the commit of its main part.
+   - Make a normal commit only if the fix corrects code that is older than the range, or if it
+     fits no commit of the range. Never force a fix into a commit where it does not fit, and
+     never stop because a fix cannot be amended: fall back to a normal commit and go on.
    - One fixup or one commit per independent fix. Never stage an unrelated change into a fixup.
 4. Conflicts. Fold each fixup before you start the next fix, so a conflict always involves the
-   top commit. If the rebase stops on a conflict: run `git rebase --abort`, then turn the fixup
-   into a normal commit with `git commit --amend -m "<message>"`. Continue with the next fix.
-   Never rewrite a commit outside that range. Never use `git stash` (the stash stack is shared).
+   top commit. If the rebase stops on a conflict, resolve it and run
+   `git rebase --continue`. Only if the resolution would change the meaning of a later commit:
+   run `git rebase --abort`, turn the fixup into a normal commit with
+   `git commit --amend -m "<message>"`, and say why in the final message. Never rewrite a commit
+   outside that range. Never use `git stash` (the stash stack is shared).
 ```
 
 Commit rules for slice mode:
@@ -218,13 +231,18 @@ Commit rules for slice mode:
    `skipped(needs <file>, outside the slice)`. The worktree has no installed dependencies. If
    a check needs them, install them in the worktree first with the lockfile-only command of
    the project, for example `pnpm install --frozen-lockfile --prefer-offline` or `npm ci`.
-4. Commit placement. Find the commit that introduced the defective lines with `git blame` or
-   `git log -L`, limited to `<MERGE_BASE>..HEAD`.
-   - If the lines come from a commit in that range, stage only that fix and run
-     `git commit --fixup=<sha> -m "<message>"`. Write `<message>` as a complete, normal commit
-     message for the fix. The orchestrator uses it if the fixup does not fold.
-   - If the lines are older than that range, or the fix is new code with no single introducing
-     commit, create a normal commit.
+4. Commit placement. Amend first: a fix of code that this branch adds goes into the commit that
+   it belongs to. A new commit is the fallback.
+   - Find the target in `<MERGE_BASE>..HEAD`. For a defect, it is the commit that introduced
+     the lines (`git blame`, `git log -L`). For a new test, a guard, or a doc fix of code of the
+     branch, it is the commit of the feature that the fix completes.
+   - With a target, stage only that fix and run `git commit --fixup=<sha> -m "<message>"`.
+     Write `<message>` as a complete, normal commit message for the fix. If the fix spans
+     several commits, split it into one fixup per commit when each part makes sense alone;
+     else target the commit of its main part.
+   - Make a normal commit only if the fix corrects code that is older than the range, or if it
+     fits no commit of the range. Never force a fix into a commit where it does not fit, and
+     never stop because a fix cannot be amended: fall back to a normal commit and go on.
    - One fixup or one commit per independent fix. Never stage an unrelated change into a fixup.
    - Do NOT run `git rebase`. Leave each `fixup!` commit in place. The orchestrator folds the
      fixups after all agents finish. Never use `git stash` (the stash stack is shared). Do not
@@ -246,6 +264,8 @@ Replace `<WORKTREE>` with the absolute path of the worktree of the slice.
    - `git status --porcelain` shows only untracked files.
    - `git log --format=%s <MERGE_BASE>..HEAD | grep -c '^fixup!'` prints `0`.
    - `git worktree list` shows no `cr-apply-g<N>-s<K>` worktree.
+   - `git rev-list --count <MERGE_BASE>..HEAD` grew only by the normal commits that the agents
+     and you kept, each with its reason.
    - Each finding ID of the group has a `- **Status:**` line in the report. If a line is
      missing, add it from the final message of the agent.
 3. If a check fails, set the group's row to `failed(<reason>)`, stop, and report. Do not start
@@ -257,7 +277,7 @@ Replace `<WORKTREE>` with the absolute path of the worktree of the slice.
 When no `open` group remains, or when a `--group` run finishes its group, report:
 
 - counts per status: fixed, skipped, n/a, failed,
-- the amended commits and the new top-of-branch commits,
+- the amended commits, and each new normal commit with its reason,
 - `git rev-list --count <MERGE_BASE>..HEAD` at the start and at the end,
 - the backup branch name, and the command to restore it:
   `git reset --hard <backup-branch>`,
@@ -271,7 +291,10 @@ When no `open` group remains, or when a `--group` run finishes its group, report
 ### Rules
 
 - Never push. Never open a pull request. The user validates and pushes.
-- Never rewrite a commit that is in the base branch.
+- Never rewrite a commit that is in the base branch. Never rewrite a pushed commit of the
+  branch unless the user says so.
+- A fix that you make yourself (a build failure after an integration, a check that fails)
+  follows the commit placement rule of the agents: amend first, a new commit as the fallback.
 - Never use bare `git stash`.
 - Never run two agents in the same checkout at the same time. Parallel agents use one worktree
   each.
