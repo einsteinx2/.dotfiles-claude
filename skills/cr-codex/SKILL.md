@@ -1,7 +1,7 @@
 ---
 name: cr-codex
-description: Single-pass code review of the current branch + uncommitted changes by the Codex CLI, a model of another family; then one Claude agent checks each finding and fixes the valid ones. Codex runs its own cr skill, a mirror of /cr. Use it in place of /cr --fix when the user asks for reviews by Codex. With --fix, Codex applies the fixes itself, which needs CR_DEEP_CODEX_SANDBOX=danger-full-access. Pass --model / --effort to set the Codex model and reasoning effort; the default comes from the Codex profile `review`.
-disable-model-invocation: false
+description: Single-pass code review of the current branch + uncommitted changes by the Codex CLI, a model of another family; then one Claude agent checks each finding and fixes the valid ones. Codex runs its own cr skill, a mirror of /cr. The review step of workflow.md follows this file in place of /cr --fix when the role file of the computer says "Review after each change: Codex". With --fix, Codex applies the fixes itself, which needs CR_DEEP_CODEX_SANDBOX=danger-full-access. Pass --model / --effort to set the Codex model and reasoning effort; the default comes from the row codex-reviewer of the role file, then from the Codex profile `review`.
+disable-model-invocation: true
 argument-hint: "[--fix] [--model <codex model>] [--effort <level>] [scope]"
 ---
 
@@ -25,6 +25,9 @@ Arguments: `$ARGUMENTS`
      alias, and it does not apply to the fix agent.
    - `--effort <level>` is a Codex reasoning effort: `low`, `medium`, `high`, or `xhigh`. It
      does not apply to the fix agent.
+   - With no `--model` or no `--effort`, take the missing value from the row `codex-reviewer`
+     of the section "Reviews by Codex" of the role file in your instructions. If the cell is
+     empty or absent, pass nothing: the Codex profile `review` gives the value.
    - The rest is the scope. If the scope names a count of commits ("the last 3 commits"), pass
      `--base HEAD~3`. If it names a ref or a commit, pass `--base <ref>`. Pass any other scope
      text with `--scope '<text>'`. With no scope, pass neither option.

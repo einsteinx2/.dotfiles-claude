@@ -1,6 +1,6 @@
 ---
 name: dotfiles-models
-description: Set the model and the effort of the helper agents (subagents) with a guided setup. Asks plain questions, recommends values that fit the account, shows one summary, and writes the two personal files only after the user confirms. Then it sends the new values to the other open sessions on the computer. "show" prints the current setup; "reset" removes it.
+description: Set the model and the effort of the helper agents (subagents) with a guided setup. Asks plain questions, recommends values that fit the account, shows one summary, and writes the two personal files only after the user confirms. On a computer with the Codex CLI, it also asks whether the review after each change uses Codex, and the Codex model and effort of the Codex reviews. Then it sends the new values to the other open sessions on the computer. "show" prints the current setup; "reset" removes it.
 disable-model-invocation: true
 argument-hint: "[show | reset]"
 ---
@@ -28,6 +28,13 @@ Arguments: `$ARGUMENTS`
   - `deep-reviewer`: the agents of the thorough review (`/cr-deep`).
 - **Default for helper agents**: the model and the effort for each helper agent that has no
   other value.
+- **Review after each change**: the review that the workflow runs after each change. It is
+  `Claude` (`/cr --fix`) or `Codex` (the `/cr-codex` flow: Codex reviews, and a Claude helper
+  agent fixes the valid findings). The default is `Claude`.
+- **Codex roles**: the Codex reviews. They are not helper agents, and their values are Codex
+  values, not Claude aliases:
+  - `codex-reviewer`: the review of `/cr-codex`.
+  - `codex-deep-reviewer`: the review of `/cr-deep-codex`.
 
 **The config folder.** The config folder is `$CLAUDE_CONFIG_DIR` if that variable is set, and
 `~/.claude` if it is not set. Find it once with `echo "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"`.
@@ -46,7 +53,10 @@ Below, `<config>` is the absolute path of this folder. Use absolute paths in eac
    is a link. The Read tool removes `..` as text before it follows the link, so it does not
    reach the repo. Find the template with
    `realpath "${CLAUDE_SKILL_DIR}/../../examples/agent-roles.local.md"`. The role table holds
-   only the exceptions to the default. An empty cell means "use the default".
+   only the exceptions to the default. An empty cell means "use the default". The section
+   "Reviews by Codex" holds the line `Review after each change: <Claude or Codex>` and the
+   table of the Codex roles. An empty cell of that table means "use the Codex default": the
+   Codex profile `review`, then the config of Codex.
 
 **The order of the values.** For each helper agent, the first source that gives a value wins:
 a `--model` or `--effort` argument of a skill call, then a sentence of the person in the
@@ -73,6 +83,10 @@ list. If your Agent tool has no `effort` parameter, use `low`, `medium`, `high`,
 knowledge of the model family. The model of the main session is the model that your system
 prompt states. If you cannot rank a model, treat it as stronger than the main session model.
 
+**Codex values.** A Codex model is a Codex model ID, for example `gpt-6.3-astra`. A Codex effort
+is one of `low`, `medium`, `high`, `xhigh`. Never offer a Claude alias for a Codex role, and never
+offer a Codex model for a helper agent.
+
 **Effort in plain words.**
 
 - `low`: fast and cheap. Good for simple, clear work.
@@ -91,9 +105,9 @@ the `json` module, and select the same fields.
 four answers). If not, ask with a numbered list in plain text. Use plain words.
 
 **Recommended answers.** Mark exactly one answer as "(recommended)" in each question of steps 2
-to 4. Each other answer stays available. The questions about the account (the confirmation of
-the account line, the weekly use) have no recommended answer. Use these rules, and no other
-reason:
+to 4 and of the section "Reviews by Codex". Each other answer stays available. The questions
+about the account (the confirmation of the account line, the weekly use) have no recommended
+answer. Use these rules, and no other reason:
 
 - Step 2: the answer that the section "Step 2" names for the profile.
 - The model of the default: "Same as my main session". For the "Pay for each token" profile,
@@ -102,6 +116,7 @@ reason:
 - The effort of the default: "No setting".
 - The model and the effort of a role: "Use the default".
 - Step 4: the answer that the section "Step 4" names.
+- Reviews by Codex: the answer that the section "Reviews by Codex" names.
 
 ## Step 1: read the current setup
 
@@ -129,8 +144,10 @@ reason:
 3. Check the process environment too: `printenv CLAUDE_CODE_SUBAGENT_MODEL_FORCE CLAUDE_CODE_EFFORT_LEVEL`.
 4. Check the role file:
    - `test -L "<config>/rules/agent-roles.local.md"`. If the file is a link, note it for step 5.
-   - If the file exists, read it. Take each value of the role table. Keep each other section
-     of the file, for example "When to delegate", for step 7.
+   - If the file exists, read it. Take each value of the role table, the line
+     `Review after each change`, and each value of the table of the Codex roles. Keep each other
+     section of the file, for example "When to delegate", for step 7.
+   - Run `command -v codex`. Note if it prints a path.
 5. Print one table, with one row for the default and one row for each role:
 
    | Role | Model | Effort |
@@ -153,7 +170,18 @@ reason:
 
    Under the table, print the text "When to delegate" of the role file, or "Claude decides when
    to use helper agents."
-6. If the argument is `show`, stop here.
+6. If Codex is installed, or the role file holds a section "Reviews by Codex", print the line
+   "Review after each change: <Claude or Codex>" (Claude if the line is absent) and one table
+   for the Codex roles:
+
+   | Codex role | Model | Effort |
+   |------------|-------|--------|
+   | codex-reviewer | Codex default | `high` (role file) |
+   | codex-deep-reviewer | Codex default | Codex default |
+
+   If the line says Codex and Codex is not installed, say that the workflow cannot run Codex on
+   this computer.
+7. If the argument is `show`, stop here.
 
 ## Account guidance (between step 1 and step 2)
 
@@ -256,6 +284,30 @@ Ask: "When should Claude give work to helper agents?" Answers:
 If the role file already holds a text "When to delegate" that the person wrote, add a first
 answer: "Keep my current text", and mark it as recommended.
 
+## Reviews by Codex (between step 4 and step 5)
+
+Do this section only if Codex is installed (step 1). If it is not installed, ask no question, and
+keep the section "Reviews by Codex" of the role file as it is.
+
+1. Ask: "Who does the review after each change?" Answers:
+   - "Claude (`/cr --fix`)".
+   - "Codex (`/cr-codex`): Codex reviews, and a Claude helper agent fixes the valid findings.
+     This uses the Codex subscription for the review."
+
+   Mark the current value of the role file as recommended. If the role file has no such line,
+   mark "Claude". Never mark "Codex" for a person who did not choose it before.
+2. Ask for the Codex role `codex-reviewer`, then for `codex-deep-reviewer`. Ask the second role
+   also if the answer of item 1 is Claude: `/cr-deep-codex` uses it when the person calls it.
+   For each role, ask two questions:
+   - The model: "Use the Codex default", or "A Codex model ID". For the second answer, ask for
+     the ID in plain text.
+   - The effort: "Use the Codex default", `low`, `medium`, `high`, or `xhigh`. Use the words of
+     "Effort in plain words". Say that the Codex levels are not the Claude levels: the same word
+     can cost a different amount.
+
+   If the cell of the role file holds a value, add a first answer "Keep the current value", and
+   mark it as recommended. If not, mark "Use the Codex default".
+
 ## Step 5: validate
 
 Check each item. Fix a problem with the person before step 6. Never write a value that fails a
@@ -276,14 +328,24 @@ check.
 6. If the role file is a link (step 1), say that the file must be a plain file. Ask the person
    to remove the link, or to keep the role file as it is. If the person keeps the link, do not
    write the role file in step 7.
+7. Each Codex effort is one of `low`, `medium`, `high`, `xhigh`. Each Codex model ID is one word
+   with no space and no `|`.
+8. If the review after each change is Codex, check that the Codex skill `cr` is linked:
+   `test -f ~/.agents/skills/cr/SKILL.md` or `test -f "${CODEX_HOME:-$HOME/.codex}/skills/cr/SKILL.md"`.
+   If neither file exists, say that the review stops until the person links it, and give the
+   command from the README of the repo:
+   `ln -s <repo>/codex/skills/cr ~/.agents/skills/cr`. Find `<repo>` with
+   `realpath "${CLAUDE_SKILL_DIR}/../.."`.
 
 ## Step 6: confirm
 
 1. Print one plain sentence for each changed value, with the old and the new value. Example:
    "The reviewer now uses `sonnet` instead of the default (`opus`)." Also print one sentence for
    each value that stays the same, and one sentence for the text "When to delegate". If the
-   effort variable is empty now and gets no value, say that the write removes it, and say what
-   a helper agent with a model and no effort then uses (`medium`).
+   section "Reviews by Codex" ran, also print one sentence for the review after each change, and
+   one for each Codex value. If the effort variable is empty now and gets no value, say that the
+   write removes it, and say what a helper agent with a model and no effort then uses
+   (`medium`).
 2. Say that the skill sends the new values to each other session on this computer after the
    write. A helper agent that runs in such a session keeps its values.
 3. Ask one yes-or-no question: "Write these changes?"
@@ -335,14 +397,19 @@ Write nothing before the person says yes.
    - The heading and the first sentence of "My role table".
    - The table, with the three rows of the template: `implementer`, `reviewer`, and
      `deep-reviewer`. Leave a cell empty if the role uses the default.
+   - The section "Reviews by Codex", in the form of the template: the line
+     `Review after each change: <Claude or Codex>`, the sentence, and the table with the rows
+     `codex-reviewer` and `codex-deep-reviewer`. Leave a cell empty for "Use the Codex default".
+     If the section "Reviews by Codex" of this skill did not run, copy the old section as it
+     was, or leave the section out if the old file has none.
    - The section "When to delegate": the current text of the person, the text of the template
      for answer 2 of step 4, or the sentence of the person. For "Let Claude decide, as today",
      write the one line "- Decide yourself when to give work to helper agents."
    - Each other section of the old file, as it was.
    - Make the folder `<config>/rules/` if it is absent.
-   - Exception: write no role file if there is no role file now, each cell of the table is
-     empty, and the answer of step 4 is "Let Claude decide, as today". A file with no content
-     helps nobody.
+   - Exception: write no role file if there is no role file now, each cell of both tables is
+     empty, the review after each change is Claude, and the answer of step 4 is "Let Claude
+     decide, as today". A file with no content helps nobody.
 6. If no file changed, say so.
 
 ## Tell the other sessions (between step 7 and step 8)
@@ -396,11 +463,21 @@ New values for each Agent call that has a role:
 
 "leave out" means: do not pass that parameter.
 
+Review after each change: <Claude or Codex>
+
+Codex values for /cr-codex and /cr-deep-codex (not for an Agent call):
+
+| Codex role | Model | Effort |
+|------------|-------|--------|
+| codex-reviewer | <Codex model or "Codex default"> | <effort or "Codex default"> |
+| codex-deep-reviewer | <Codex model or "Codex default"> | <effort or "Codex default"> |
+
 When to delegate: <"not changed", or the full new text>
 
 What to do:
 
-1. From now on, use this table in place of the role table in your instructions.
+1. From now on, use this table in place of the role table in your instructions. Use the line
+   "Review after each change" and the Codex table in place of the section "Reviews by Codex".
 2. If this message gives a new text "When to delegate", use it in place of the old text.
 3. A --model or --effort argument of a skill call still wins. An instruction of the user in
    your conversation still wins too.
@@ -421,7 +498,8 @@ What to do:
    the section "Tell the other sessions" did not run, say why.
 3. Use the new values in this session at once, and say so. Use the table of item 3 of "Tell the
    other sessions". If that section did not make the table, make it now in the same way. Treat
-   the table as an instruction of the person for the rest of this session. Items 4 to 6 of the
+   the table as an instruction of the person for the rest of this session. Use the new line
+   "Review after each change" and the new Codex values in this session too. Items 4 to 6 of the
    message apply to this session too. The files already hold the values, so do not tell the
    person to type `/dotfiles-models`.
 4. Say what a session that runs now cannot change. Its process can keep the old values of the
@@ -436,8 +514,9 @@ What to do:
 
 1. Do step 1.
 2. Say what the reset does: it removes the two variables from `settings.json` and removes the
-   role file. Each helper agent then uses the model of the main session again. The text "When
-   to delegate" and each other section of the role file go away too. The backup keeps a copy.
+   role file. Each helper agent then uses the model of the main session again. The review after
+   each change goes back to Claude. The text "When to delegate", the Codex values, and each
+   other section of the role file go away too. The backup keeps a copy.
    The skill then tells each other session on this computer about the reset.
 3. Ask one yes-or-no question: "Reset the setup?" If the answer is not "yes", say that no file
    changed, and stop.
@@ -450,6 +529,8 @@ What to do:
    file is absent, skip this item.
 7. If a file changed, do the section "Tell the other sessions". In the message, write for "When
    to delegate": "The role file is gone. Decide yourself when to give work to subagents."
+   Write `Claude` for the review after each change, and "Codex default" in each cell of the
+   Codex table.
 8. Report as in step 8, items 1 to 4.
 
 ## Rules

@@ -14,10 +14,11 @@ Codex CLI, which you link yourself. See [The skills for Codex](#the-skills-for-c
 The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 
 - `workflow.md`: after each change that you ask for, Claude commits the work with `/commit` and
-  reviews it with `/cr --fix`. The workflow never pushes and never opens a PR on its own. If you
-  ask Claude to fix the CI failure of an open PR, it pushes the fix to the branch of that PR,
-  with no second question. Claude does each change in a worktree under `.claude/worktrees/`, and
-  the main clone stays on `main`.
+  reviews it with `/cr --fix`. On a computer where you turn on reviews by Codex, it reviews with
+  `/cr-codex` instead (see [Reviews by Codex](#reviews-by-codex)). The workflow never pushes and
+  never opens a PR on its own. If you ask Claude to fix the CI failure of an open PR, it pushes
+  the fix to the branch of that PR, with no second question. Claude does each change in a
+  worktree under `.claude/worktrees/`, and the main clone stays on `main`.
 - `writing-style.md`: Claude writes all prose in Simplified Technical English (ASD-STE100).
 - `ui-text.md`: Claude writes no explanations into the interface of an app. Labels, titles, and
   button names carry the meaning.
@@ -49,17 +50,19 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 | `/cleanup-memory` | Reviews and cleans the auto-memory folder of the current project, or of all projects with `--all`. Moves each rule that must always apply into a `CLAUDE.md` file or a rules file. |
 | `/cleanup-claude-rules` | Reviews and cleans the `CLAUDE.md` files and the rules files of the current repo, or the personal ones with `--global`. Removes stale text, duplicates, and conflicts, and moves path-specific detail into path-scoped rules. |
 | `/dotfiles-update` | Updates this repo and runs `install.sh`. |
-| `/dotfiles-models` | Sets the model and the effort of the subagents with a guided setup. `show` prints the current setup. `reset` removes it. |
+| `/dotfiles-models` | Sets the model and the effort of the subagents with a guided setup. If the Codex CLI is installed, it also turns reviews by Codex on or off. `show` prints the current setup. `reset` removes it. |
 
 The items depend on each other:
 
-- `workflow.md` uses `/commit`, and `/cr` or `/cr-codex`.
+- `workflow.md` uses `/commit` and `/cr`. With reviews by Codex turned on, it uses `/cr-codex`
+  in place of `/cr`.
 - `/cr` starts the agent `cr-reviewer` (`agents/cr-reviewer.md`).
 - `/cr-apply` reads the report of `/cr-deep` or `/cr-deep-codex`.
 - `/cr-deep-codex` and `/cr-codex` run `scripts/codex-review.sh`, which runs the Codex CLI with
   the Codex skill `cr-deep` or `cr`.
 - `/cr-codex` starts the agent `cr-codex-fixer` (`agents/cr-codex-fixer.md`) for the fixes.
-- `/pr-comments` uses `/commit` and `/cr`.
+- `/pr-comments` uses `/commit` and `/cr`. With reviews by Codex turned on, it uses `/cr-codex`
+  in place of `/cr`.
 - `/dotfiles-models` writes the role file from `examples/agent-roles.local.md`.
 
 ## Requirements
@@ -140,6 +143,9 @@ some plain questions:
 1. Do the subagents use the model of your session, one model for all, or a model for each role?
 2. Which model and which effort do you want?
 3. When does Claude give work to subagents?
+4. Only if the Codex CLI is installed: does the review after each change use Claude or Codex,
+   and which Codex model and effort do the Codex reviews use? See
+   [Reviews by Codex](#reviews-by-codex).
 
 The skill reads the plan of your account and marks one answer as recommended. If a model can
 cost money outside your plan, the skill warns you and asks for a separate "yes". Then it shows
@@ -208,8 +214,34 @@ the Codex CLI, and Codex runs its own skill: `cr-deep` or `cr` (see
   needs `CR_DEEP_CODEX_SANDBOX=danger-full-access` (see below), because the other sandboxes keep
   `.git` read-only. Without it, the script stops.
 
-To use `/cr-codex` in place of `/cr --fix` after each change, tell Claude so in the session or
-in a rule of your own, for example: "Review with `/cr-codex`."
+`/cr` and `/cr-deep` always use Claude. `/cr-codex` and `/cr-deep-codex` always use Codex. Claude
+never calls a Codex skill on its own.
+
+**Turn on Codex for the review after each change.** The default is Claude, on each computer. To
+use Codex on one computer, set it in the section "Reviews by Codex" of
+`~/.claude/rules/agent-roles.local.md`, with `/dotfiles-models` or by hand:
+
+```markdown
+## Reviews by Codex
+
+Review after each change: Codex
+
+| Role                | Model | Effort |
+|---------------------|-------|--------|
+| codex-reviewer      |       | high   |
+| codex-deep-reviewer |       | xhigh  |
+```
+
+- The line `Review after each change: Codex` makes the review step of `workflow.md` (and of
+  `/pr-comments`) run the `/cr-codex` flow in place of `/cr --fix`. With `Claude`, or with no
+  such line, it runs `/cr --fix`. A sentence in a session, for example "Review with Claude
+  today", wins for that session.
+- The rows hold Codex values, separate from the Claude roles: `codex-reviewer` for `/cr-codex`,
+  and `codex-deep-reviewer` for `/cr-deep-codex`. The Codex effort levels are not the Claude
+  levels. An empty cell uses the Codex profile `review`, then the config of Codex. A `--model`
+  or `--effort` argument of the skill call wins.
+
+Claude Code loads the file into each session, so a new session uses the change.
 
 Set up Codex once:
 

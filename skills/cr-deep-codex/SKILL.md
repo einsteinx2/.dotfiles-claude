@@ -1,6 +1,6 @@
 ---
 name: cr-deep-codex
-description: Deep code review of the current branch + uncommitted changes by the Codex CLI, a model of another family. Codex runs its own cr-deep skill, changes no code, and the script writes its report in the /cr-deep format to the repo root (untracked). It applies no fixes; /cr-apply applies the report. Pass --model / --effort to set the Codex model and reasoning effort; the default comes from the Codex profile `review`.
+description: Deep code review of the current branch + uncommitted changes by the Codex CLI, a model of another family. Codex runs its own cr-deep skill, changes no code, and the script writes its report in the /cr-deep format to the repo root (untracked). It applies no fixes; /cr-apply applies the report. Pass --model / --effort to set the Codex model and reasoning effort; the default comes from the row codex-deep-reviewer of the role file, then from the Codex profile `review`.
 disable-model-invocation: true
 argument-hint: "[--model <codex model>] [--effort <level>] [scope]"
 ---
@@ -19,6 +19,10 @@ Arguments: `$ARGUMENTS`
    - `--model <model>` is a Codex model ID, for example `gpt-6.3-astra`. It is not a Claude
      alias. The role table of `agent-roles.md` does not apply: this skill starts no subagent.
    - `--effort <level>` is a Codex reasoning effort: `low`, `medium`, `high`, or `xhigh`.
+   - With no `--model` or no `--effort`, take the missing value from the row
+     `codex-deep-reviewer` of the section "Reviews by Codex" of the role file in your
+     instructions. If the cell is empty or absent, pass nothing: the Codex profile `review`
+     gives the value.
    - The rest is the scope. If the scope names a count of commits ("the last 3 commits"), pass
      `--base HEAD~3`. If it names a ref or a commit, pass `--base <ref>`. Pass any other scope
      text with `--scope '<text>'`. With no scope, pass neither option.

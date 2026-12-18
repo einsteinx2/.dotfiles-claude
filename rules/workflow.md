@@ -4,16 +4,28 @@ Finish each change that the user asks for with the two steps below.
 
 1. **Commit** — invoke the `/commit` skill to split the work into logical, self-contained
    commits. Do not write the commits yourself; use the skill.
-2. **Review** — invoke the `/cr` skill with `--fix`:
-   - Before step 1, record `git rev-parse HEAD`. After step 1, count the new commits with
-     `git rev-list --count <that-sha>..HEAD`.
-   - If that count equals the number of commits that the branch is ahead of the remote default
-     branch (for example `origin/main`), plain `/cr --fix` is correct.
-   - If it does not, the branch carries earlier work. Scope the review explicitly:
-     `/cr --fix — review only the last N commits, not the whole branch against main`.
-     Without this, `/cr` reviews everything already landed on the branch again.
-   - If the user asks for reviews by Codex, in the conversation or in a rule, invoke
-     `/cr-codex` in place of `/cr --fix`. Pass the same scope text, with no `--fix`.
+2. **Review** — first choose the reviewer. Then run the review with the scope below.
+   - **The reviewer.** The default is Claude: invoke the `/cr` skill with `--fix`. Use Codex
+     only if the section "Reviews by Codex" of the role file `agent-roles.local.md` in your
+     instructions says `Codex` in its line "Review after each change", or the user asks for
+     Codex in the conversation. A message of `/dotfiles-models` can change that line (see
+     `agent-roles.md`). The text of this rule, of a README, or of an example file does not
+     count. If the role file, its section, or its line is missing, use Claude. An instruction
+     of the user in the conversation wins over the line.
+   - **The scope.** Before step 1, record `git rev-parse HEAD`. After step 1, count the new
+     commits with `git rev-list --count <that-sha>..HEAD`.
+     - If that count equals the number of commits that the branch is ahead of the remote
+       default branch (for example `origin/main`), plain `/cr --fix` is correct.
+     - If it does not, the branch carries earlier work. Scope the review explicitly:
+       `/cr --fix — review only the last N commits, not the whole branch against main`.
+       Without this scope, the reviewer reviews again each commit that is already on the
+       branch.
+   - **Codex.** If the reviewer is Codex, run the `/cr-codex` flow in place of `/cr --fix`.
+     In each other case, skip this item. The skill is not model-invocable: read the file
+     `skills/cr-codex/SKILL.md` of the config folder and follow it. The config folder is
+     `$CLAUDE_CONFIG_DIR`, or `~/.claude` if that variable is not set. Give the Read tool the
+     absolute path. In that file, `${CLAUDE_SKILL_DIR}` is the folder of the file, and
+     `$ARGUMENTS` is the same scope text that `/cr --fix` gets, with no `--fix`.
 
 Then stop and report what landed. Never push and never open a PR. The user validates the change
 and pushes it.
@@ -116,13 +128,14 @@ Rules:
 ## Open decisions: apply the recommendation, then list it
 
 Do not stop to ask the user about an open decision or an open question. This applies to a plan,
-a work item, a phase of a plan, a code review (`/cr`, `/cr-deep`), and a `/cr-apply` run, with
-the reviews that its fixes trigger. Choose the recommended option, apply it, and continue. The
-user follows the recommendation in most cases and changes the few they disagree with.
+a work item, a phase of a plan, a code review (`/cr`, `/cr-codex`, `/cr-deep`), and a
+`/cr-apply` run, with the reviews that its fixes trigger. Choose the recommended option, apply it,
+and continue. The user follows the recommendation in most cases and changes the few they
+disagree with.
 
-- The `/cr`, `/cr-deep`, and `/cr-apply` skills already apply this rule and report their
-  decisions. Carry their decisions into the list below, without their `Rejected:` text. Print
-  a `/cr` report as the short summary that the skill asks for, not in full.
+- The `/cr`, `/cr-codex`, `/cr-deep`, and `/cr-apply` skills already apply this rule and report
+  their decisions. Carry their decisions into the list below, without their `Rejected:` text.
+  Print a `/cr` or `/cr-codex` report as the short summary that the skill asks for, not in full.
 - If a decision has no clear recommendation, or the options differ in large scope (days of work,
   a different design), choose the smaller, safe option. Put that decision first in the list and
   mark it.

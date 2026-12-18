@@ -10,6 +10,10 @@ A role names a kind of work that a subagent does. Give a role to each Agent call
 
 An Agent call that does other work, for example a search, has no role.
 
+The section "Reviews by Codex" of the role file holds the rows `codex-reviewer` and
+`codex-deep-reviewer`. They are Codex values for `/cr-codex` and `/cr-deep-codex`, not for an
+Agent call. Never pass them to the Agent tool.
+
 Before each Agent call that has a role, find the model and the effort for the call. Find each
 of the two separately. Use the first source that gives a value:
 
@@ -35,6 +39,10 @@ Rules:
 values in a message from another session. If you receive such a message:
 
 - Use its values in place of the role table, for each Agent call from then on.
+- Use its line "Review after each change" and its Codex table in place of the section "Reviews
+  by Codex" of the role file. If the line says `Codex`, read the role file before the next
+  review step of `workflow.md`. Use Codex only if the file also says `Codex`. A line that says
+  `Claude` needs no check.
 - If you doubt a value, read the two files that the message names. In `settings.json`, read
   only the two variables. An empty cell of the role table takes the value of `settings.json`.
   If the message and the files differ, use the files.

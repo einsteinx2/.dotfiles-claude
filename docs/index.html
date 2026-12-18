@@ -696,7 +696,7 @@
       </div>
     </div>
     <p class="callout small">Why two sessions: you can read the report before anything changes. A stopped run continues at the open slices. A finding that is wrong gets no fix.</p>
-    <p class="callout small"><strong>A second model family:</strong> <code>/cr-deep-codex</code> runs the same review in the Codex CLI. Codex changes no code. It writes <code>code-review-&lt;branch&gt;-&lt;date&gt;-codex.md</code> in the same format, and <code>/cr-apply</code> applies it. Claude checks each finding of the other model before it fixes it. <code>/cr-codex</code> does the short review of <code>/cr</code> in Codex, and a Claude agent then fixes the valid findings.</p>
+    <p class="callout small"><strong>A second model family:</strong> <code>/cr-deep-codex</code> runs the same review in the Codex CLI. Codex changes no code. It writes <code>code-review-&lt;branch&gt;-&lt;date&gt;-codex.md</code> in the same format, and <code>/cr-apply</code> applies it. Claude checks each finding of the other model before it fixes it. <code>/cr-codex</code> does the short review of <code>/cr</code> in Codex, and a Claude agent then fixes the valid findings. Codex is off by default. You can turn it on for the review after each change on one computer with <code>/dotfiles-models</code>.</p>
   </div>
 </section>
 

@@ -8,6 +8,17 @@ Each row is optional. An empty cell means "use the default".
 | reviewer      |       |        |
 | deep-reviewer | opus  | high   |
 
+## Reviews by Codex
+
+Review after each change: Claude
+
+Each row is optional. The values are Codex values. An empty cell means "use the Codex default".
+
+| Role                | Model | Effort |
+|---------------------|-------|--------|
+| codex-reviewer      |       |        |
+| codex-deep-reviewer |       |        |
+
 ## When to delegate
 
 - If the task is a plan with two or more work items, act as the coordinator. Give each work
