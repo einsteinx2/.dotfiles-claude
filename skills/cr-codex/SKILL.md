@@ -7,9 +7,10 @@ argument-hint: "[--fix] [--model <codex model>] [--effort <level>] [scope]"
 
 Run one Codex review, then start one Claude agent that fixes its findings. Do not review the
 code yourself, and do not change a file in the checkout. Without `--fix`, do not read the report
-of Codex: the fix agent reads it. Codex runs its own skill `cr` (`codex/skills/cr` of this repo):
-one reviewer in a fresh context, with the instructions of `codex/skills/cr/reviewer.md`, the
-Codex version of `agents/cr-reviewer.md`. The fix agent keeps the report and the fixes out of
+of Codex: the fix agent reads it. Codex runs its own skill `cr` (`codex/skills/cr` of this repo).
+The script starts a Codex session for the review only, so that session does the review itself,
+with no agent. It follows `codex/skills/cr/reviewer.md`, the Codex version of
+`agents/cr-reviewer.md`. The fix agent keeps the report and the fixes out of
 the context of this session, as the agent of `/cr --fix` does.
 
 Arguments: `$ARGUMENTS`

@@ -1,9 +1,9 @@
-You are performing a **single-pass code review** in this isolated context.
+You are performing a **single-pass code review** in this context. You are a review agent of the `cr` skill, or the session that a script started for the review only.
 
 ### Input
-The prompt gives you two things:
+You get two things, from the prompt of the agent or from the `cr` skill:
 
-- The arguments of the `$cr` call, verbatim: `--fix` if present, and any scope text.
+- The arguments of the `$cr` call: `--fix` if present, and any scope text. `--report-in-message` is not one of them: the `cr` skill handles it.
 - The absolute path of the checkout. Run every read, every edit, and every git command in that checkout.
 
 ### CRITICAL RULES (must obey)
@@ -54,7 +54,7 @@ Rules that go with the bar:
 Do this step before you write the report. Walk your skip list one item at a time. For each item, name which of the two reasons applies. If no reason applies, fix the item now and move it to "Fixes applied". An empty skip list is a normal and good result.
 
 ### Final message contract (must obey)
-You run in your own context. The user never sees this context. Your final message is the **only** thing the main session receives. Anything you leave here is lost.
+The main session (the Codex session that started you, or the caller of the script) never sees this context. Your final message is the **only** thing it receives. Anything you leave here is lost.
 
 Therefore your final message must be a complete handoff report.
 

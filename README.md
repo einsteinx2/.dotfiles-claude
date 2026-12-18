@@ -292,9 +292,11 @@ To run the tests of the script, with a fake `codex` and a fake `gh`:
 
 - `cr-deep`, the version of `/cr-deep`. It starts several review agents and writes a report that
   `/cr-apply` can read.
-- `cr`, the version of `/cr`. It starts one reviewer with a fresh context. The instructions of
-  the reviewer are in `codex/skills/cr/reviewer.md`, the Codex version of `agents/cr-reviewer.md`.
-  If you change one of the two files, change the other too.
+- `cr`, the version of `/cr`. If you type `$cr` in a Codex session, it starts one reviewer with
+  a fresh context. If `/cr-codex` calls it, the Codex session that the script starts does the
+  review itself, with no agent. The instructions of the reviewer are in
+  `codex/skills/cr/reviewer.md`, the Codex version of `agents/cr-reviewer.md`. If you change the
+  review rules in one of the two files, change the other too.
 
 `install.sh` does not link them. Link them once:
 
