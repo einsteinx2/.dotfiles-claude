@@ -1,11 +1,11 @@
 ---
 name: cr-codex
-description: Single-pass code review of the current branch + uncommitted changes by the Codex CLI, a model of another family; then one Claude agent checks each finding and fixes the valid ones. Codex runs its own cr skill, a mirror of /cr. The review step of workflow.md follows this file in place of /cr --fix when the role file of the computer says "Review after each change: Codex". With --fix, Codex applies the fixes itself, which needs CR_DEEP_CODEX_SANDBOX=danger-full-access. Pass --model / --effort to set the Codex model and reasoning effort; the default comes from the row codex-reviewer of the role file, then from the Codex profile `review`.
+description: Single-pass code review of the current branch + uncommitted changes by the Codex CLI, a model of another family; then, if the report has a finding, one Claude agent checks each finding and fixes the valid ones. Codex runs its own cr skill, a mirror of /cr. The review step of workflow.md follows this file in place of /cr --fix when the role file of the computer says "Review after each change: Codex". With --fix, Codex applies the fixes itself, which needs CR_DEEP_CODEX_SANDBOX=danger-full-access. Pass --model / --effort to set the Codex model and reasoning effort; the default comes from the row codex-reviewer of the role file, then from the Codex profile `review`.
 disable-model-invocation: true
 argument-hint: "[--fix] [--model <codex model>] [--effort <level>] [scope]"
 ---
 
-Run one Codex review, then start one Claude agent that fixes its findings. Do not review the
+Run one Codex review. If it has findings, start one Claude agent that fixes them. Do not review the
 code yourself, and do not change a file in the checkout. Without `--fix`, do not read the report
 of Codex: the fix agent reads it. Codex runs its own skill `cr` (`codex/skills/cr` of this repo).
 The script starts a Codex session for the review only, so that session does the review itself,
@@ -59,7 +59,13 @@ Arguments: `$ARGUMENTS`
 9. With `--fix`: read the report file. It is the handoff report of the Codex reviewer, with the
    fixes of Codex. Run `git status` and `git log --oneline -10` to see the commits of Codex. Go
    to "Final message".
-10. Without `--fix`: start the fix agent.
+10. Without `--fix`: check for findings. Do not read the report file. Run one command:
+    `grep -n -A 3 -E 'Deliberately not fixed|Notes' <report file>`.
+    - If the section "Deliberately not fixed" and the section "Notes" each exist, and the first
+      line with text under each heading is `None`, the report has no finding. Start no fix
+      agent. Go to "Final message".
+    - In each other case, start the fix agent. This covers a missing heading or other text.
+11. Start the fix agent.
     - Find the model and the effort for the role `implementer`. Find each of the two
       separately. Use the first source that gives a value: an instruction of the user in this
       conversation; the row `implementer` of the role table of the user; no value. The
@@ -77,11 +83,13 @@ Arguments: `$ARGUMENTS`
 ### Final message
 
 1. Print `Reviewer: Codex <model>, effort <effort>`, from the output of the script.
-2. Without `--fix`, print `Agents: implementer on <model>, effort <effort>`. Take the model from
+2. If no fix agent started because the report has no finding, print `Codex found nothing to
+   fix.` and go to item 4.
+3. Without `--fix`, print `Agents: implementer on <model>, effort <effort>`. Take the model from
    the `Model:` line of the report of the agent. Write `default` for an effort that you did not
-   pass.
-3. Follow the "Main session" lines at the end of the report: the report of the fix agent, or with
-   `--fix` the report of Codex. With `--fix`, say that Codex made the decisions of the report.
+   pass. Then follow the "Main session" lines at the end of the report of the agent. With
+   `--fix`, follow the "Main session" lines at the end of the report of Codex, and say that
+   Codex made the decisions of the report.
 4. Give the command for follow-up questions to the same Codex session: the `resume:` line of the
    script, without the `resume: ` prefix. If the script printed no `resume:` line, leave this
    item out.

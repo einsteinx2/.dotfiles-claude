@@ -206,8 +206,9 @@ the Codex CLI, and Codex runs its own skill: `cr-deep` or `cr` (see
   `code-review-<branch>-<date>-codex.md` at the repo root, in the format of `/cr-deep`. Claude
   then validates each finding with `/cr-apply` before it fixes anything.
 - `/cr-codex`: one Codex reviewer writes the handoff report of `/cr` to a file in the temp
-  directory. The main session does not read it. It starts one Claude agent, `cr-codex-fixer`,
-  with the role `implementer`. The agent checks each finding against the code, fixes and commits
+  directory. The main session does not read it. A `grep` of the report shows if it has a
+  finding. If it has none, no agent starts. Otherwise the main session starts one Claude agent,
+  `cr-codex-fixer`, with the role `implementer`. The agent checks each finding against the code, fixes and commits
   the valid ones, and returns a short report. Thus Codex does the review, Claude writes the code,
   and the main session keeps a small context, as with `/cr --fix`.
 - `/cr-codex --fix`: Codex applies the fixes and commits them, and no Claude agent starts. This
