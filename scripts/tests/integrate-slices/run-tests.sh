@@ -102,6 +102,80 @@ out=$(cd "$repo" && "$script" "$pushed" "$start" slice3 2>&1); rc=$?
 [[ $rc == 2 && $(git -C "$repo" rev-parse HEAD) == "$before" ]]
 check "a fixup on the branch exits 2 and changes nothing" $?
 
+# Slice 4, in a new repository: a pushed commit and a local commit with the same subject. The
+# Fixup-Target trailer tells the two targets apart. The trailer settings of the user change neither
+# the trailer that the agent command writes nor the trailer that the script reads.
+repo=$base/repo2
+mkdir -p "$repo" || exit 1
+git -C "$repo" init -q -b work || exit 1
+git -C "$repo" config trailer.separators =
+git -C "$repo" config trailer.ifMissing doNothing
+commit_file s.txt one same
+pushed=$(git -C "$repo" rev-parse HEAD)
+commit_file l.txt one same
+local_same=$(git -C "$repo" rev-parse HEAD)
+git -C "$repo" switch -q -c slice4
+echo two >|"$repo/s.txt"
+git -C "$repo" commit -q -a --fixup="$pushed" -m "Fix s" -m "Fixup-Target: $pushed. Text." \
+  -m "Fixup-Target: $pushed"
+echo two >|"$repo/l.txt"
+git -C "$repo" commit -q -a --fixup="$local_same" -m "Fix l" -m "Fixup-Target: $local_same"
+git -C "$repo" switch -q work
+
+out=$(cd "$repo" && "$script" "$pushed" "$local_same" slice4 2>&1); rc=$?
+check "slice 4 exits 0" $rc
+[[ $out == $'on-top(pushed target): Fix s\nfolded: Fix l (into: same)' ]]
+check "slice 4 prints one line for each commit" $?
+[[ $(git -C "$repo" show --format= --name-only work~1) == l.txt && $(git -C "$repo" show work~1:s.txt) == one ]]
+check "a fixup of a pushed commit does not fold into a local commit with the same subject" $?
+[[ $(git -C "$repo" show work~1:l.txt) == two ]]; check "the fix of the local commit folds into it" $?
+[[ $(git -C "$repo" log -1 --format=%B work) == "Fix s"$'\n\n'"Fixup-Target: $pushed. Text." ]]
+check "the fixup on top keeps its message without the trailer" $?
+
+# Slice 5: a target that the script drops, two targets, and a target with two local commits of
+# the same subject. Each of these fixups stays on top with its trailer.
+commit_file h.txt one dup2
+commit_file h.txt two dup2
+h_second=$(git -C "$repo" rev-parse HEAD)
+start=$h_second
+git -C "$repo" switch -q -c slice5
+commit_file f.txt one feat
+feat=$(git -C "$repo" rev-parse HEAD)
+echo one >|"$repo/t.txt"
+git -C "$repo" add t.txt
+git -C "$repo" commit -q --fixup="$feat" -m "Test feat" -m "Fixup-Target: $feat"
+echo one >|"$repo/u.txt"
+git -C "$repo" add u.txt
+git -C "$repo" commit -q -m "fixup! feat" -m "Fix u" -m "Fixup-Target: $pushed"$'\n'"Fixup-Target: $feat"
+echo one >|"$repo/k.txt"
+git -C "$repo" add k.txt
+git -C "$repo" commit -q --fixup="$h_second" -m "Fix k" -m "Fixup-Target: $h_second"
+git -C "$repo" switch -q work
+commit_file f.txt one feat-old
+commit_file g.txt one feat
+
+out=$(cd "$repo" && "$script" "$pushed" "$start" slice5 2>&1); rc=$?
+check "slice 5 exits 0" $rc
+[[ $out == $'dropped(already on the branch): feat\non-top(dropped target): Test feat\non-top(unclear fold target): Fix u\non-top(ambiguous fold target): Fix k' ]]
+check "slice 5 prints one line for each commit" $?
+[[ $(git -C "$repo" show --format= --name-only work~3) == g.txt ]]
+check "a fixup of a dropped commit does not fold into a commit with its subject" $?
+[[ $(git -C "$repo" log -1 --format=%B work~2) == "Test feat"$'\n\n'"Fixup-Target: $feat" ]]
+check "a fixup of a dropped commit keeps its trailer" $?
+[[ $(git -C "$repo" log -1 --format=%B work~1) == "Fix u"$'\n\n'"Fixup-Target: $pushed"$'\n'"Fixup-Target: $feat" ]]
+check "a fixup with two targets keeps its trailers" $?
+[[ $(git -C "$repo" log -1 --format=%B work) == "Fix k"$'\n\n'"Fixup-Target: $h_second" ]]
+check "a fixup with an ambiguous subject keeps its trailer" $?
+
+# An amend! commit on the branch also stops the script.
+echo one >|"$repo/z.txt"
+git -C "$repo" add z.txt
+git -C "$repo" commit -q -m "amend! same" -m "same"
+before=$(git -C "$repo" rev-parse HEAD)
+out=$(cd "$repo" && "$script" "$pushed" "$start" slice5 2>&1); rc=$?
+[[ $rc == 2 && $(git -C "$repo" rev-parse HEAD) == "$before" ]]
+check "an amend! commit on the branch exits 2 and changes nothing" $?
+
 out=$("$script" one two 2>&1); rc=$?
 [[ $rc == 2 ]]; check "too few arguments exit 2" $?
 

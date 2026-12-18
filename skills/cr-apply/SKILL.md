@@ -55,9 +55,9 @@ Arguments: `$ARGUMENTS`
 - Refuse if `git rev-list --merges <MERGE_BASE>..HEAD` prints a line. The autosquash rebase
   that folds each fixup would flatten the merge commits of the branch. Tell the user to rebase
   the branch onto its base branch first.
-- Refuse if `git log --format=%s <REWRITE_BASE>..HEAD | grep -c '^fixup!'` does not print `0`.
-  Each autosquash of this run would also move that fixup, maybe into the wrong commit. Tell the
-  user to fold or reword it first. `integrate-slices.sh` makes the same check.
+- Refuse if `git log --format=%s <REWRITE_BASE>..HEAD | grep -cE '^(fixup|amend|squash)!'` does
+  not print `0`. Each autosquash of this run would also move that commit, maybe into the wrong
+  commit. Tell the user to fold or reword it first. `integrate-slices.sh` makes the same check.
 
 ### Phase 0a: backup branch (once per report)
 
@@ -254,19 +254,26 @@ work in their own slots at the same time, and the integration does not touch the
    <REWRITE_BASE>` with a `fixup` line after the target, with each conflict resolved. Check each
    plain `on-top` commit against the commit placement rule of the agents; if a commit of
    `<REWRITE_BASE>..HEAD` fits it, fold it the same way. The script folds a fixup only if
-   exactly one commit of `<REWRITE_BASE>..HEAD` has its target subject. For an
-   `on-top(ambiguous fold target)` commit, find the target with `git blame` of the changed lines
-   and fold it by hand the same way. An `on-top(no fold target)` commit whose target is older
-   than `<REWRITE_BASE>` stays on top. Keep a commit on top only for the
-   reasons of that rule, or if the resolution would change the meaning of a later commit.
+   exactly one commit of `<REWRITE_BASE>..HEAD` has its target subject. An
+   `on-top(ambiguous fold target)`, `on-top(unclear fold target)`, `on-top(dropped target)`, or
+   `on-top(fold conflict)` commit keeps its `Fixup-Target` trailer. Fold it by hand the same way
+   into the commit that the trailer names. An earlier fold can rewrite that commit: then use
+   the commit of `<REWRITE_BASE>..HEAD` with the same subject and author date. For a dropped
+   target, use the commit that holds its change. Without a clear target, use `git blame` of the
+   changed lines. Remove the trailer from each commit that stays on top. An
+   `on-top(pushed target)` commit names a target at or before `<REWRITE_BASE>`: it stays on top.
+   An `on-top(no fold target)` commit whose target is older than `<REWRITE_BASE>` stays on top.
+   Keep a commit on top only for the reasons of that rule, or if the resolution would change the
+   meaning of a later commit.
 3. If the script exits 1, a cherry-pick failed. The commits before the failed commit stay
    integrated. Set the slice to `failed(w<K>, <reason>)`, retire the slot, and go to step 5.
-   If it exits 2, it changed nothing: the branch holds a `fixup!` commit after
-   `<REWRITE_BASE>`. Fold that commit or turn it into a normal commit, then run the script again.
+   If it exits 2, it changed nothing: the branch holds a `fixup!`, `amend!`, or `squash!`
+   commit after `<REWRITE_BASE>`. Fold that commit or turn it into a normal commit, then run the
+   script again.
 4. Verify the branch:
    - `git status --porcelain` shows only untracked files.
-   - `git log --format=%s <REWRITE_BASE>..HEAD | grep -c '^fixup!'` prints `0`. A pushed
-     `fixup!` commit before `<REWRITE_BASE>` stays as it is.
+   - `git log --format=%s <REWRITE_BASE>..HEAD | grep -cE '^(fixup|amend|squash)!'` prints `0`.
+     A pushed `fixup!` commit before `<REWRITE_BASE>` stays as it is.
    - Each finding ID of the slice has a `- **Status:**` line in the report. If a line is
      missing, add it from the final message of the agent.
 
@@ -311,14 +318,13 @@ on a batch of integrated slices. Only one batch check runs at a time.
 - **If the check fails,** fix the failure yourself in the checkout of the session. Read only
   the code of the failure. Use the commit placement of the agent rule block (item 4), with one
   change: fold each fixup at once with `GIT_SEQUENCE_EDITOR=: git -c rebase.updateRefs=false
-  rebase -i --autosquash <REWRITE_BASE>`. Autosquash also matches a prefix of a subject. Thus
-  run it only if exactly one commit of `<REWRITE_BASE>..HEAD~1` has the target subject. If two
-  or more commits have it, fold the fixup by hand with a `fixup` line after the target. If the
-  rebase stops on a conflict, run
-  `git rebase --abort`, and turn the fixup into a normal commit with
-  `git commit --amend -m "<message>"`. If no commit of that range has the target subject, the
-  target is older than `<REWRITE_BASE>`: turn the fixup into a normal commit the same way. Then
-  run the check again.
+  rebase -i --autosquash <REWRITE_BASE>`. Run it only if the target is in
+  `<REWRITE_BASE>..HEAD~1`: a fix of an older commit is a normal commit, also if a commit of the
+  range has the same subject. Autosquash also matches a prefix of a subject. Thus run it only if
+  exactly one commit of `<REWRITE_BASE>..HEAD~1` has the target subject. If two or more commits
+  have it, fold the fixup by hand with a `fixup` line after the target. If the rebase stops on a
+  conflict, run `git rebase --abort`, and turn the fixup into a normal commit with
+  `git commit --amend -m "<message>"`. Then run the check again.
 - Before your fix changes a file of a `running` slice, wait for the agent of that slice. Then
   integrate its slice (see "Integrate a slice"), and make your fix after that. Otherwise the
   cherry-pick of that slice conflicts with your fix, and the slice fails. The slice joins the
@@ -386,7 +392,11 @@ agent, or finder. Do not use any multi-agent orchestration. One agent does this 
      branch or pushed: never target it. For a defect, it is the commit that introduced
      the lines (`git blame`, `git log -L`). For a new test, a guard, or a doc fix of code of the
      range, it is the commit of the feature that the fix completes.
-   - With a target, stage only that fix and run `git commit --fixup=<sha> -m "<message>"`.
+   - With a target, stage only that fix and run
+     `git commit --fixup=<sha> -m "<message>" -m "Fixup-Target: <full sha>"`. Get the full
+     SHA with `git rev-parse <sha>`. The fixup subject names only the subject of the target, and
+     two commits can have the same subject: the trailer names the exact target. Write one
+     `Fixup-Target` line, as the last paragraph.
      Write `<message>` as a complete, normal commit message for the fix. The orchestrator uses
      it if the fixup does not fold. If the fix spans several commits, split it into one fixup
      per commit when each part makes sense alone; else target the commit of its main part.
@@ -448,7 +458,7 @@ agent, or finder. Do not use any multi-agent orchestration. One agent does this 
    "Batch check".
 4. Verify the branch state:
    - `git status --porcelain` shows only untracked files.
-   - `git log --format=%s <REWRITE_BASE>..HEAD | grep -c '^fixup!'` prints `0`.
+   - `git log --format=%s <REWRITE_BASE>..HEAD | grep -cE '^(fixup|amend|squash)!'` prints `0`.
    - `git rev-list --count <MERGE_BASE>..HEAD` grew only by the normal commits that the agents
      and you kept, each with its reason.
    - Each finding ID of each `done` slice has a `- **Status:**` line in the report.

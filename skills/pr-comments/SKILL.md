@@ -87,7 +87,10 @@ Skip this step if no comment needs a change.
      1. Create a backup branch: `git branch backup/<branch>-pr-comments-<date>`.
      2. Run `git commit --fixup <sha>` for each fix whose `<sha>` is in
         `origin/<base>..HEAD`. A fix of older code, which the PR shows only as context, gets a
-        normal commit.
+        normal commit. Autosquash finds the target by its subject, and it also matches a subject
+        that starts with the target subject. If another commit of that range has such a subject,
+        run `git commit -m "fixup! <full sha>"` instead: autosquash matches a full SHA exactly.
+        Get the full SHA with `git rev-parse <sha>`.
      3. Run `git -c rebase.updateRefs=false rebase --autosquash $(git merge-base origin/<base> HEAD)`.
         Git 2.44 and later apply `--autosquash` without `-i`. Without the option, the setting
         `rebase.updateRefs` of the user moves the backup branch too. After the rebase, check
