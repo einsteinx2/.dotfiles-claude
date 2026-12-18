@@ -10,20 +10,24 @@ set -uo pipefail
 tests_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 script="$tests_dir/../../codex-review.sh"
 repo_root=$(cd -P "$tests_dir/../../.." && pwd -P)
-base=$(mktemp -d "${TMPDIR:-/tmp}/codex-review-tests.XXXXXX")
+base=$(mktemp -d "${TMPDIR:-/tmp}/codex-review-tests.XXXXXX") || exit 1
+[[ -n $base && -d $base ]] || exit 1
 trap 'rm -rf "$base"' EXIT
 repo=$base/repo
+# Keep the repository of the caller (GIT_DIR, GIT_INDEX_FILE, ...) out of the tests.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
 export PATH="$tests_dir/bin:$PATH"
 export TMPDIR=$base/tmp
 export CODEX_HOME=$base/codex-home
 # The script looks for the Codex skill in ~/.agents/skills: keep the real home out of the tests.
 export HOME=$base/home
 unset CR_DEEP_CODEX_SANDBOX
-mkdir -p "$repo" "$TMPDIR" "$CODEX_HOME" "$HOME/.agents/skills"
+mkdir -p "$repo" "$TMPDIR" "$CODEX_HOME" "$HOME/.agents/skills" || exit 1
 ln -s "$tests_dir/../../../codex/skills/cr-deep" "$HOME/.agents/skills/cr-deep"
 ln -s "$tests_dir/../../../codex/skills/cr" "$HOME/.agents/skills/cr"
 
-git -C "$repo" init -q -b main
+git -C "$repo" init -q -b main || exit 1
 echo one >"$repo/a.txt"
 git -C "$repo" add a.txt
 git -C "$repo" -c user.name=t -c user.email=t@t commit -q -m one

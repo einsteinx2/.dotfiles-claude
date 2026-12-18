@@ -29,6 +29,7 @@ Rules for each review agent (put them in each agent prompt):
 - All agents share one checkout. Do not create, edit, format, or delete a file in the repository, and do not change the git index, the branch, or the history. Write a temporary file outside the repository.
 - Do not start another agent, and do not run a review skill. If an area needs its own review, name it in the final message. The orchestrator decides.
 - Read the code around the diff too: callers, dependencies, tests, and contracts.
+- Look for the same bug outside the diff. For each bug or risk that you find in the diff, and for each bug that the diff fixes, search the rest of the repository for the same pattern: the same API misuse, race, stale name, or wrong assumption. Report each match as a finding. A narrower scope limits the changes that you review, not this search.
 - Return every finding in full, also each minor, low-confidence, and informational one. Do not limit the count, and do not summarize. If you found nothing, say so and name what you examined.
 
 Only the main session writes the report and applies fixes, after all review agents finish.
@@ -104,6 +105,7 @@ Apart from the overview and the decisions, do not echo the findings into the cha
 - Write the report file first (same requirements as above), then apply the fixes yourself.
 - Where possible, amend the most appropriate existing commit in this branch if the fix directly relates to that code (cleaner history).
 - If the fix is unrelated or warrants its own commit, create one new commit per independent fix on top of the branch.
+- Never amend a pushed commit, inside or outside the scope of the review. A commit is pushed if `git branch -r --contains <sha>` prints a line. Put the fix for a pushed commit in a new commit on top of the branch.
 - Never push.
 - Keep the uncommitted work of the user. Do not put it in a fix commit or an amend. If a fix changes code that is not committed yet, leave the fix uncommitted too. If an amend is not safe, create a new commit.
 - Verify each fix with the relevant test, build, or check. Add a regression test for a confirmed bug where it fits. Then read the final diff for changes that you did not intend.

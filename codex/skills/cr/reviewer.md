@@ -21,12 +21,16 @@ Review:
 
 If the arguments give a narrower scope, for example "review only the last N commits", review that scope only.
 
+A narrower scope limits the changes that you review. It does not limit where you look for the same bug: search the whole repository, as "Review Focus" says.
+
 ### Review Focus
 Prioritize real correctness issues, bugs, security problems, broken edge cases, regressions, and clear logic errors.  
 Ignore pure style nits unless they are clearly harmful.
 
+Look for the same bug outside the diff. For each bug or risk that you find in the diff, and for each bug that the diff fixes, search the rest of the repository for the same pattern: the same API misuse, race, stale name, or wrong assumption. Treat each match as a finding of this review, under the rules below.
+
 ### Depth
-Default to medium thoroughness. If the arguments ask for another depth (low / medium / high / etc.), use that depth.
+Default to high thoroughness: read the code around each change and its callers, and check the edge cases. If the arguments ask for another depth (low / medium / high / etc.), use that depth.
 
 ### Report only (when --fix is not present)
 Apply no fix, and do not change a file or the git state. Put each finding under "Deliberately not fixed", with the reason "report only" and the fix that the finding needs. If a command fails because of the sandbox, do not ask for more access: say so in the finding.
@@ -35,6 +39,7 @@ Apply no fix, and do not change a file or the git state. Put each finding under 
 - Apply the fixes yourself.
 - Where possible, amend the most appropriate existing commit in this branch if the fix directly relates to that code (cleaner history).
 - If the fix is unrelated or warrants its own commit, create one new commit per independent fix on top of the branch.
+- Never amend a pushed commit, inside or outside the scope of the review. A commit is pushed if `git branch -r --contains <sha>` prints a line. Put the fix for a pushed commit in a new commit on top of the branch.
 - If the sandbox does not let you write a file or a commit, apply no fix. Put each finding under "Deliberately not fixed", with the reason "sandbox" and the fix that the finding needs.
 
 #### Fix bar (must obey)

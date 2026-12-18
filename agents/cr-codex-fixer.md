@@ -48,6 +48,7 @@ A command that breaks these rules stops the work with a permission prompt.
 - Fix each real finding.
 - Where possible, amend the most appropriate existing commit in this branch if the fix directly relates to that code (cleaner history).
 - If the fix is unrelated or warrants its own commit, create one new commit per independent fix on top of the branch.
+- Never amend a pushed commit, inside or outside the scope of the review. A commit is pushed if `git branch -r --contains <sha>` prints a line. Put the fix for a pushed commit in a new commit on top of the branch.
 - Keep the uncommitted work of the user. Do not put it in a fix commit or an amend. If a fix changes code that is not committed yet, leave the fix uncommitted too.
 - Verify each fix with the relevant test, build, or check. Add a regression test for a confirmed bug where it fits.
 

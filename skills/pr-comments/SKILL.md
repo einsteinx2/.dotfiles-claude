@@ -85,9 +85,14 @@ Skip this step if no comment needs a change.
    - **The user's own branch** (the user wrote every commit): fold each fix into the commit
      that introduced the code. This replaces the `/commit` step of the user's workflow.
      1. Create a backup branch: `git branch backup/<branch>-pr-comments-<date>`.
-     2. Run `git commit --fixup <sha>` for each fix.
-     3. Run `git rebase --autosquash $(git merge-base origin/<base> HEAD)`. Git 2.44 and later
-        apply `--autosquash` without `-i`.
+     2. Run `git commit --fixup <sha>` for each fix whose `<sha>` is in
+        `origin/<base>..HEAD`. A fix of older code, which the PR shows only as context, gets a
+        normal commit.
+     3. Run `git -c rebase.updateRefs=false rebase --autosquash $(git merge-base origin/<base> HEAD)`.
+        Git 2.44 and later apply `--autosquash` without `-i`. Without the option, the setting
+        `rebase.updateRefs` of the user moves the backup branch too. After the rebase, check
+        that `git rev-parse <backup branch>` prints the SHA that HEAD had before the fixups, and
+        that `git log --format=%s origin/<base>..HEAD | grep -c '^fixup!'` prints `0`.
      4. If a fix makes a commit message wrong, update that message.
    - **A branch with commits from someone else, or with a merge commit**
      (`git rev-list --merges origin/<base>..HEAD` prints a SHA): add new commits with the

@@ -37,7 +37,9 @@ The feature branch lives in another worktree, and the user works there at the sa
   (`git rev-list --count <feature>..HEAD` > 0). If not, report that there is nothing to land.
 
 ### Rebase
-- Run `git rebase <feature>` in this worktree.
+- Run `git -c rebase.updateRefs=false rebase <feature>` in this worktree. With the setting
+  `rebase.updateRefs` of the user, git also moves each other branch that points into the topic
+  commits, for example a backup branch.
 - If the rebase stops on a conflict, do not resolve it on your own. Run `git rebase --abort`,
   then report the conflicting files and stop.
 - After the rebase, print `git log --oneline <feature>..HEAD` so the user sees what will land.

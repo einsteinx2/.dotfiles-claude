@@ -40,14 +40,24 @@ Arguments: `$ARGUMENTS`
 - Refuse to run on the default branch (`main` or `master`).
 - Refuse if `git status --porcelain` shows staged or unstaged changes to tracked files.
   Untracked files are fine.
-- Find the base branch: the base of the open pull request of the branch. With no pull request,
-  it is the default branch of `origin`, then the local `main` or `master`. Use the copy on
-  `origin` if there is one. If the base of the pull request is not fetched, stop and say so.
-- Record `MERGE_BASE=$(git merge-base <base branch> HEAD)`. Every amend target must be inside
-  `$MERGE_BASE..HEAD`. A commit in the base branch is never rewritten.
+- Find the base branch: the base of the open pull request of the branch. With no pull
+  request, it is the default branch of `origin`, then the local `main` or `master`. Use the
+  copy on `origin` if there is one. If the base of the pull request is not fetched, stop and
+  say so.
+- Record `MERGE_BASE=$(git merge-base <base branch> HEAD)`. A commit in the base branch is
+  never rewritten.
+- Record `REWRITE_BASE`, the boundary of the history that this run can rewrite. Every amend
+  and fixup target must be inside `$REWRITE_BASE..HEAD`, so that no pushed commit changes.
+  Run `git rev-list --reverse <MERGE_BASE>..HEAD --not --remotes`: it lists the commits that
+  no remote branch holds, the oldest first. If it lists a commit, `REWRITE_BASE` is the parent
+  of the first one. If it lists none, `REWRITE_BASE` is HEAD, and each fix becomes a normal
+  commit. If the user says that the run can rewrite the pushed commits, use `MERGE_BASE`.
 - Refuse if `git rev-list --merges <MERGE_BASE>..HEAD` prints a line. The autosquash rebase
   that folds each fixup would flatten the merge commits of the branch. Tell the user to rebase
   the branch onto its base branch first.
+- Refuse if `git log --format=%s <REWRITE_BASE>..HEAD | grep -c '^fixup!'` does not print `0`.
+  Each autosquash of this run would also move that fixup, maybe into the wrong commit. Tell the
+  user to fold or reword it first. `integrate-slices.sh` makes the same check.
 
 ### Phase 0a: backup branch (once per report)
 
@@ -58,14 +68,21 @@ git branch <branch>-backup-<YYYYMMDD-HHMM>
 ```
 
 Work continues on the current branch. The backup branch is the untouched copy. Write the backup
-branch name into the `## Fix plan` section (Phase 0b). If the report already names a backup
-branch, create no second one.
+branch name and its SHA into the `## Fix plan` section (Phase 0b). If the report already names a
+backup branch, create no second one.
+
+Run each rebase of this run with `git -c rebase.updateRefs=false rebase`. With the setting
+`rebase.updateRefs` of the user, git moves each other branch that points into the rebased
+range, also the backup branch.
 
 ### Phase 0b: slice plan (once per report)
 
 If the report already has a `## Fix plan` section with a `Files` column, skip this phase. Resume
 at Phase 1: set each `running(...)` slice back to `open`, because its agent stopped before its
-commits were integrated. Each slot that a `failed` slice names stays retired. If a slice is
+commits were integrated. If the `Backup branch:` line has no SHA, an earlier version of this
+skill wrote it. Take the SHA from the creation entry of the backup branch, the last line of
+`git reflog show --format=%H <backup-branch>`, and add it as `at <sha>`. If the branch has no
+reflog, add `at unknown`. Each slot that a `failed` slice names stays retired. If a slice is
 `integrated`, the baseline check of this run covers it: treat each failure of that check as a
 failure of a batch check, and fix it.
 
@@ -105,7 +122,7 @@ Otherwise, read the report once and build the plan:
 ```
 ## Fix plan
 
-Backup branch: `<name>`
+Backup branch: `<name>` at `<sha>`
 Merge base: `<sha>` (with `<base branch>`)
 Slots: none
 Excluded: none
@@ -225,7 +242,7 @@ work in their own slots at the same time, and the integration does not touch the
      `failed(w<K>, uncommitted changes)`, retire the slot, and go to step 5.
 
    If you added a pattern, run the status command again and handle its lines the same way.
-2. Run `${CLAUDE_SKILL_DIR}/integrate-slices.sh <MERGE_BASE> <slice base sha> cr-apply/<branch>/w<K>`.
+2. Run `${CLAUDE_SKILL_DIR}/integrate-slices.sh <REWRITE_BASE> <slice base sha> cr-apply/<branch>/w<K>`.
    The script is `integrate-slices.sh` in the directory of this skill (`${CLAUDE_SKILL_DIR}`).
    It cherry-picks each commit of the slice in order and folds each `fixup!` commit at once.
    If a fold conflicts, it keeps the fix as a normal commit on top of the branch. If the branch
@@ -233,17 +250,23 @@ work in their own slots at the same time, and the integration does not touch the
    commit of the slice.
 
    If the script succeeds, fold what it left on top. For each `on-top(fold conflict)` line,
-   fold that commit into its target by hand: an interactive rebase with a `fixup` line after
-   the target, with each conflict resolved. Check each plain `on-top` commit against the commit
-   placement rule of the agents; if a commit of the range fits it, fold it the same way. Keep a
-   commit on top only for the reasons of that rule, or if the resolution would change the
-   meaning of a later commit.
-3. If the script exits with a non-zero status, a cherry-pick failed. The commits before the
-   failed commit stay integrated. Set the slice to `failed(w<K>, <reason>)`, retire the slot,
-   and go to step 5.
+   fold that commit into its target by hand: `git -c rebase.updateRefs=false rebase -i
+   <REWRITE_BASE>` with a `fixup` line after the target, with each conflict resolved. Check each
+   plain `on-top` commit against the commit placement rule of the agents; if a commit of
+   `<REWRITE_BASE>..HEAD` fits it, fold it the same way. The script folds a fixup only if
+   exactly one commit of `<REWRITE_BASE>..HEAD` has its target subject. For an
+   `on-top(ambiguous fold target)` commit, find the target with `git blame` of the changed lines
+   and fold it by hand the same way. An `on-top(no fold target)` commit whose target is older
+   than `<REWRITE_BASE>` stays on top. Keep a commit on top only for the
+   reasons of that rule, or if the resolution would change the meaning of a later commit.
+3. If the script exits 1, a cherry-pick failed. The commits before the failed commit stay
+   integrated. Set the slice to `failed(w<K>, <reason>)`, retire the slot, and go to step 5.
+   If it exits 2, it changed nothing: the branch holds a `fixup!` commit after
+   `<REWRITE_BASE>`. Fold that commit or turn it into a normal commit, then run the script again.
 4. Verify the branch:
    - `git status --porcelain` shows only untracked files.
-   - `git log --format=%s <MERGE_BASE>..HEAD | grep -c '^fixup!'` prints `0`.
+   - `git log --format=%s <REWRITE_BASE>..HEAD | grep -c '^fixup!'` prints `0`. A pushed
+     `fixup!` commit before `<REWRITE_BASE>` stays as it is.
    - Each finding ID of the slice has a `- **Status:**` line in the report. If a line is
      missing, add it from the final message of the agent.
 
@@ -287,9 +310,15 @@ on a batch of integrated slices. Only one batch check runs at a time.
 - **If the check passes,** set each `integrated` slice that it covered to `done`.
 - **If the check fails,** fix the failure yourself in the checkout of the session. Read only
   the code of the failure. Use the commit placement of the agent rule block (item 4), with one
-  change: fold each fixup at once with `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash
-  <MERGE_BASE>`. If the rebase stops on a conflict, run `git rebase --abort`, and turn the
-  fixup into a normal commit with `git commit --amend -m "<message>"`. Then run the check again.
+  change: fold each fixup at once with `GIT_SEQUENCE_EDITOR=: git -c rebase.updateRefs=false
+  rebase -i --autosquash <REWRITE_BASE>`. Autosquash also matches a prefix of a subject. Thus
+  run it only if exactly one commit of `<REWRITE_BASE>..HEAD~1` has the target subject. If two
+  or more commits have it, fold the fixup by hand with a `fixup` line after the target. If the
+  rebase stops on a conflict, run
+  `git rebase --abort`, and turn the fixup into a normal commit with
+  `git commit --amend -m "<message>"`. If no commit of that range has the target subject, the
+  target is older than `<REWRITE_BASE>`: turn the fixup into a normal commit the same way. Then
+  run the check again.
 - Before your fix changes a file of a `running` slice, wait for the agent of that slice. Then
   integrate its slice (see "Integrate a slice"), and make your fix after that. Otherwise the
   cherry-pick of that slice conflicts with your fix, and the slice fails. The slice joins the
@@ -307,7 +336,7 @@ Each agent prompt must carry:
 - the report path, as an absolute path,
 - the group name, the slice number, and the finding IDs of the slice,
 - the file set of the slice,
-- the merge-base SHA,
+- the rewrite-base SHA (`REWRITE_BASE`),
 - the absolute path of the slot,
 - the block "Tool rules" of the rule `bash-tool.md` ("Subagents"), verbatim,
 - the rule block below, verbatim, with `<WORKTREE>` replaced by the absolute path of the slot.
@@ -353,9 +382,10 @@ agent, or finder. Do not use any multi-agent orchestration. One agent does this 
    `skipped(needs <file>, outside the slice)`.
 4. Commit placement. Amend first: a fix of code that this branch adds goes into the commit that
    it belongs to. A new commit is the fallback.
-   - Find the target in `<MERGE_BASE>..HEAD`. For a defect, it is the commit that introduced
+   - Find the target in `<REWRITE_BASE>..HEAD`. A commit older than that range is in the base
+     branch or pushed: never target it. For a defect, it is the commit that introduced
      the lines (`git blame`, `git log -L`). For a new test, a guard, or a doc fix of code of the
-     branch, it is the commit of the feature that the fix completes.
+     range, it is the commit of the feature that the fix completes.
    - With a target, stage only that fix and run `git commit --fixup=<sha> -m "<message>"`.
      Write `<message>` as a complete, normal commit message for the fix. The orchestrator uses
      it if the fixup does not fold. If the fix spans several commits, split it into one fixup
@@ -418,7 +448,7 @@ agent, or finder. Do not use any multi-agent orchestration. One agent does this 
    "Batch check".
 4. Verify the branch state:
    - `git status --porcelain` shows only untracked files.
-   - `git log --format=%s <MERGE_BASE>..HEAD | grep -c '^fixup!'` prints `0`.
+   - `git log --format=%s <REWRITE_BASE>..HEAD | grep -c '^fixup!'` prints `0`.
    - `git rev-list --count <MERGE_BASE>..HEAD` grew only by the normal commits that the agents
      and you kept, each with its reason.
    - Each finding ID of each `done` slice has a `- **Status:**` line in the report.
@@ -437,7 +467,10 @@ When the loop stops, report:
 - `git rev-list --count <MERGE_BASE>..HEAD` at the start and at the end,
 - each pattern that stays in `<main clone>/.git/info/exclude`, with the reason (see Phase 2),
 - the backup branch name, and the command to restore it:
-  `git reset --hard <backup-branch>`,
+  `git reset --hard <backup-branch>`. First check that `git rev-parse <backup-branch>` still
+  prints the SHA of the fix plan. If it does not, give `git reset --hard <that sha>` instead,
+  and say that the backup branch moved. If the SHA is `unknown`, give no reset command, and say
+  that the backup cannot be verified,
 - one line `Agents: implementer on <model>, effort <effort>`. Write `default` for a value that
   you did not pass. Use only this line format for the model and the effort of the agents,
 - a `## Decisions I made for you` section, last: every decision entry of every agent, in table

@@ -489,7 +489,7 @@
       <li data-who="you"><span class="who">You</span><h3>Ask for a change</h3><p>A feature, a fix, a refactor. Any size.</p></li>
       <li data-who="claude"><span class="who">Claude</span><h3>Make the change</h3><p>The normal work in the main session.</p></li>
       <li data-who="claude"><span class="who">Claude &middot; automatic</span><h3><code>/commit</code></h3><p>Split the work into logical, self-contained commits.</p></li>
-      <li data-who="fork"><span class="who">Fresh context &middot; automatic</span><h3><code>/cr --fix</code></h3><p>Review only the new commits. Fix each real finding. Amend the fixes.</p></li>
+      <li data-who="fork"><span class="who">Fresh context &middot; automatic</span><h3><code>/cr --fix</code></h3><p>Review only the new commits. Search the repository for the same bug. Fix each real finding. Amend the fixes.</p></li>
       <li data-who="you"><span class="who">You</span><h3>Validate and push</h3><p>Read the report. Answer the open questions. Push when you agree.</p></li>
     </ol>
     <div class="legend">
@@ -498,7 +498,7 @@
       <span style="--c: var(--teal)">review agent in a fresh context</span>
     </div>
     <div class="grid g3 small">
-      <div class="card"><h3>Scoped review</h3><p>The rule counts the new commits. If the branch holds earlier work, the review covers only the last N commits, not the whole branch again.</p></div>
+      <div class="card"><h3>Scoped review</h3><p>The rule counts the new commits. If the branch holds earlier work, the review covers only the last N commits, not the whole branch again. The search for the same bug still covers the whole repository, and a fix can go into an earlier commit that you did not push.</p></div>
       <div class="card"><h3>No push</h3><p>The workflow never pushes and never opens a pull request on its own. You validate the change and push it.</p></div>
       <div class="card"><h3>No empty runs</h3><p>If the work changes no file under version control, Claude skips both steps.</p></div>
     </div>
@@ -615,7 +615,7 @@
   <div class="wrap">
     <p class="src">amend, don't append</p>
     <h2>Each fix goes into the commit that needs it.</h2>
-    <p class="why">The review amends a fix into the commit that introduced the problem. It adds a new commit only for an unrelated fix. <strong>The branch holds only commits that are already correct.</strong></p>
+    <p class="why">The review amends a fix into the commit that introduced the problem. It adds a new commit only for an unrelated fix, or for a fix of a commit that a remote can hold. <strong>Each commit that you did not push is already correct.</strong></p>
     <div class="amend-head">
       <button class="toggle" id="amend-toggle" type="button" aria-pressed="false">Amend the fixes</button>
       <span class="illus">Illustration &middot; git log --oneline, newest first</span>
@@ -645,6 +645,7 @@
       <li><b>No push, no pull request</b><span>The workflow never pushes and never opens a pull request on its own. You validate and push. There are two exceptions. <code>/pr-comments</code>: you start it for one pull request, and it pushes its fixes to that branch. A CI fix: you ask Claude to fix the CI failure of an open pull request, and it pushes the fix to that branch.</span></li>
       <li><b>No commits on the default branch</b><span><code>/commit</code> creates a branch first.</span></li>
       <li><b>No rewrite of the base branch</b><span>Amends and fixups target only commits after the merge base with the base of the pull request, or with the default branch if there is no pull request.</span></li>
+      <li><b>No rewrite of pushed commits</b><span>The reviews and <code>/cr-apply</code> amend only a commit that no remote branch holds. A fix for a pushed commit goes in a new commit on top. <code>/cr-apply</code> rewrites pushed commits only if you say so.</span></li>
       <li><b>Backup before bulk fixes</b><span><code>/cr-apply</code> creates a backup branch, and prints the restore command at the end.</span></li>
       <li><b>No shared stash</b><span><code>/cr-apply</code> and <code>/ff-merge</code> never use <code>git stash</code>. All worktrees share one stash stack.</span></li>
       <li><b>Decisions come to you</b><span>Claude applies the recommended choice and lists it at the end, so you can change it. A fix that is too risky, or that needs work outside the diff, stays open in the report.</span></li>
@@ -663,7 +664,7 @@
         <tbody>
           <tr><th>Start</th><td>Automatic, after each change</td><td>You run it</td></tr>
           <tr><th>Reviewers</th><td>One agent in a fresh context</td><td>Several agents in parallel, one for each angle</td></tr>
-          <tr><th>Depth</th><td>Medium, by default</td><td>High, by default</td></tr>
+          <tr><th>Depth</th><td>High, by default</td><td>High, by default</td></tr>
           <tr><th>Speed</th><td>Fast</td><td>Much slower</td></tr>
           <tr><th>Output</th><td>Fixes, then a report in the chat</td><td>A report file, then fixes in a separate session</td></tr>
         </tbody>
@@ -690,7 +691,7 @@
           <li>When an agent finishes, the orchestrator integrates its slice at once and starts the next slice.</li>
           <li>The agents run only light checks. The orchestrator runs the full build and the tests on each batch of slices, one batch at a time, and fixes the failures.</li>
           <li>Each agent checks each finding against the current code before it fixes it.</li>
-          <li>Each fix is a <code>fixup!</code> commit, folded with autosquash into the commit that introduced the defect.</li>
+          <li>Each fix is a <code>fixup!</code> commit, folded with autosquash into the commit that introduced the defect. A fix for a pushed commit stays a new commit on top.</li>
           <li>It writes a status for each finding into the report.</li>
         </ol>
       </div>
