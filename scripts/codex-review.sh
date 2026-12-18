@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
-# Run a Codex review of a git branch. Write a report file that /cr-apply reads.
+# Run a Codex review of a git branch, with a Codex skill of this repo, and write its report.
 #
-# Usage: codex-review.sh [--model <model>] [--effort <level>] [--base <ref>] [--scope <text>] [<dir>]
+# Usage: codex-review.sh [--skill cr-deep|cr] [--fix] [--model <model>] [--effort <level>]
+#                        [--base <ref>] [--scope <text>] [<dir>]
 #
-# Codex runs its own skill cr-deep (codex/skills/cr-deep of this repo), which must be linked into
-# ~/.agents/skills or $CODEX_HOME/skills.
+# Codex runs its own skill (codex/skills/<skill> of this repo), which must be linked into
+# ~/.agents/skills or $CODEX_HOME/skills. The skill cr-deep (the default) gives a report file
+# `code-review-<branch>-<date>-codex.md` at the repo root, which /cr-apply reads. The skill cr
+# gives the handoff report of one reviewer, in a file in the temp directory.
+# --fix (only with --skill cr) lets Codex apply and commit the fixes. It needs
+# CR_DEEP_CODEX_SANDBOX=danger-full-access: the other sandboxes keep .git read-only.
 # <dir> is a directory in the repository to review. The default is the current directory.
 # The review covers <base>..HEAD and the uncommitted changes. The default base is the base of the
 # open pull request of the branch (if gh finds one), else the default branch of origin, else
@@ -16,7 +21,8 @@
 # Output at the start: `log:` and `watch:` (a `tail -f` command for the log), then `session:` if
 # Codex names its session in 2 minutes. At the end: the lines `report:`, `log:`, `session:`,
 # `model:`, `effort:`, and `resume:`, and a line `warning:` if Codex moved HEAD, switched the
-# branch, or changed the working tree.
+# branch, or changed the working tree. With --fix, Codex commits on the branch: the warning comes
+# only if the branch changed or HEAD is detached, for example after a failed rebase.
 # Exit 1: Codex failed or wrote no valid report. The log file holds the transcript.
 # Exit 2: bad arguments, no codex, no Codex skill, no git repository, no base, or a pull request
 # base that is not fetched.
@@ -25,11 +31,14 @@
 # shellcheck disable=SC2016
 set -euo pipefail
 
-# -P resolves the link of install.sh to the clone of the repo, which holds the Codex skills.
-script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+# The skills call the script through the link that install.sh makes, for example
+# ~/.claude/skills/cr-codex/../../scripts. cd -P resolves the link before `..`, and so gives the
+# folder scripts of the clone. The clone also holds the Codex skills.
+script_dir=$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 codex_home=${CODEX_HOME:-$HOME/.codex}
-skill=cr-deep
 
+skill=cr-deep
+fix=""
 model=""
 effort=""
 base_ref=""
@@ -38,12 +47,17 @@ dir="."
 
 while [[ $# -gt 0 ]]; do
   case $1 in
-    --model | --effort | --base | --scope)
+    --fix)
+      fix=1
+      shift
+      ;;
+    --skill | --model | --effort | --base | --scope)
       if [[ $# -lt 2 || -z $2 ]]; then
         echo "$1 needs a value" >&2
         exit 2
       fi
       case $1 in
+        --skill) skill=$2 ;;
         --model) model=$2 ;;
         --effort) effort=$2 ;;
         --base) base_ref=$2 ;;
@@ -67,13 +81,30 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+case $skill in
+  cr-deep | cr) ;;
+  *)
+    echo "unknown skill: $skill (use cr-deep or cr)" >&2
+    exit 2
+    ;;
+esac
+sandbox=${CR_DEEP_CODEX_SANDBOX:-read-only}
+if [[ -n $fix && $skill != cr ]]; then
+  echo "--fix works only with --skill cr: /cr-apply applies a cr-deep report" >&2
+  exit 2
+fi
+if [[ -n $fix && $sandbox != danger-full-access ]]; then
+  echo "--fix needs CR_DEEP_CODEX_SANDBOX=danger-full-access: the sandbox $sandbox keeps .git read-only, so Codex cannot commit" >&2
+  exit 2
+fi
+
 if ! command -v codex >/dev/null 2>&1; then
   echo "codex not found: install the Codex CLI, then run 'codex login'" >&2
   exit 2
 fi
-# Without the skill, Codex reads `$cr-deep` as plain text and writes no report in the format.
+# Without the skill, Codex reads `$<skill>` as plain text and writes no report in the format.
 if [[ ! -f $HOME/.agents/skills/$skill/SKILL.md && ! -f $codex_home/skills/$skill/SKILL.md ]]; then
-  skill_src=$(cd "$script_dir/../.." && pwd)/codex/skills/$skill
+  skill_src=$(cd "$script_dir/.." && pwd)/codex/skills/$skill
   # %q keeps the printed command right for a path with a space.
   printf "the Codex skill %s is not linked: run 'mkdir -p ~/.agents/skills' and 'ln -s %q ~/.agents/skills/%s'\n" \
     "$skill" "$skill_src" "$skill" >&2
@@ -137,14 +168,19 @@ fi
 
 safe_branch=${branch//\//-}
 stamp=$(date +%Y-%m-%d-%H%M)
-report="$root/code-review-$safe_branch-$stamp-codex.md"
-if [[ -e $report ]]; then
-  stamp=$(date +%Y-%m-%d-%H%M%S)
-  report="$root/code-review-$safe_branch-$stamp-codex.md"
-fi
-report_name=${report##*/}
 tmp_dir=${TMPDIR:-/tmp}
 tmp_dir=${tmp_dir%/}
+if [[ $skill == cr ]]; then
+  # Not at the repo root: /cr-apply picks the newest code-review-*.md file there.
+  report=$(mktemp "$tmp_dir/codex-cr-$safe_branch-$stamp.XXXXXX")
+else
+  report="$root/code-review-$safe_branch-$stamp-codex.md"
+  if [[ -e $report ]]; then
+    stamp=$(date +%Y-%m-%d-%H%M%S)
+    report="$root/code-review-$safe_branch-$stamp-codex.md"
+  fi
+fi
+report_name=${report##*/}
 # mktemp gives each run its own log, also for two repositories with the same branch name.
 log=$(mktemp "$tmp_dir/codex-review-$safe_branch-$stamp.XXXXXX")
 prompt=$(mktemp "$tmp_dir/codex-review-prompt.XXXXXX")
@@ -155,7 +191,7 @@ trap 'rm -f "$prompt" ${tmp_report:+"$tmp_report"}; if [[ -n $codex_pid ]]; then
 
 # The skill holds the review instructions. The prompt gives only the arguments and the scope.
 {
-  printf '$%s --report-in-message\n\n' "$skill"
+  printf '$%s --report-in-message%s\n\n' "$skill" "${fix:+ --fix}"
   printf 'Scope of this run:\n\n'
   printf -- '- Repository root: `%s`\n' "$root"
   printf -- '- Branch: `%s`\n' "$branch"
@@ -186,7 +222,7 @@ args=(--strict-config exec --color never -C "$root" -o "$report" -c 'approval_po
 # The resume command reuses run_args, so a follow-up keeps the sandbox, model, and effort.
 # The option -s wins over the config and the profile. Both can be shared between machines, so they
 # do not change the sandbox of a review.
-run_args=(-s "${CR_DEEP_CODEX_SANDBOX:-read-only}")
+run_args=(-s "$sandbox")
 profile=$codex_home/review.config.toml
 if [[ -f $profile ]]; then
   run_args=(-p review "${run_args[@]}")
@@ -201,9 +237,12 @@ if [[ -n $effort ]]; then
 fi
 args+=("${run_args[@]}")
 
+branch_state() {
+  git -C "$root" symbolic-ref -q HEAD || true
+}
 head_state() {
   git -C "$root" rev-parse HEAD
-  git -C "$root" symbolic-ref -q HEAD || true
+  branch_state
 }
 tree_state() {
   git -C "$root" diff --binary --no-color --no-ext-diff --no-textconv HEAD
@@ -212,6 +251,7 @@ tree_state() {
   git -C "$root" ls-files -z --others --exclude-standard -- . ":(exclude)$report_name" |
     xargs -0 -r git -C "$root" hash-object -- 2>/dev/null || true
 }
+branch_before=$(branch_state)
 head_before=$(head_state)
 tree_before=$(tree_state)
 
@@ -239,9 +279,15 @@ status=0
 wait "$codex_pid" || status=$?
 codex_pid=""
 
-# CR_DEEP_CODEX_SANDBOX can give Codex write access, for builds and tests. A reviewer must not change code.
+# CR_DEEP_CODEX_SANDBOX can give Codex write access, for builds and tests. A reviewer must not
+# change code, except with --fix. With --fix, Codex amends and adds commits on the branch, but a
+# switch of the branch or a detached HEAD (for example after a failed rebase) is still a surprise.
 changed=""
-if [[ $(head_state) != "$head_before" ]]; then
+if [[ -n $fix ]]; then
+  if [[ $(branch_state) != "$branch_before" ]]; then
+    changed="the branch changed or HEAD is detached"
+  fi
+elif [[ $(head_state) != "$head_before" ]]; then
   changed="HEAD moved or the branch changed"
 elif [[ $(tree_state) != "$tree_before" ]]; then
   changed="the working tree changed"
@@ -265,6 +311,9 @@ fail() { # message
   if [[ -n $warning ]]; then
     echo "$warning" >&2
   fi
+  if [[ -n $fix ]]; then
+    echo "with --fix, Codex can have changed the checkout before it failed: check git status and git log" >&2
+  fi
   exit 1
 }
 
@@ -272,7 +321,11 @@ if [[ $status -ne 0 || ! -s $report ]]; then
   fail "codex failed (exit $status) or wrote no report. Last lines of $log:
 $(tail -n 20 "$log")"
 fi
-if ! grep -q '^## Summary' "$report"; then
+if [[ $skill == cr ]]; then
+  if ! grep -q 'Main session:' "$report"; then
+    fail "the report has no 'Main session:' lines; check the report and $log"
+  fi
+elif ! grep -q '^## Summary' "$report"; then
   fail "the report has no '## Summary' section; check the report and $log"
 fi
 

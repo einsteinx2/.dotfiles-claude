@@ -41,6 +41,9 @@ Ignore pure style nits unless they are clearly harmful.
 ### Depth
 Default to medium thoroughness. If the arguments ask for another depth (low / medium / high / etc.), use that depth.
 
+### Report only (when --fix is not present)
+Apply no fix, and do not change a file or the git state. Put each finding under "Deliberately not fixed", with the reason "report only" and the fix that the finding needs.
+
 ### Fix behavior (when --fix is present or requested)
 - Apply the fixes yourself.
 - Where possible, amend the most appropriate existing commit in this branch if the fix directly relates to that code (cleaner history).
@@ -78,7 +81,7 @@ Then use these six sections, in this order. Include every section every time. Wr
 1. **Fixes applied** — one entry per fix. Give the `file:line`, what was wrong, what you changed, and which commit carries it. State whether you amended an existing commit or created a new one.
 2. **Confirmed correct** — one entry per thing you checked and found sound. Say what you checked and why it holds. This section is the validation detail the user cannot otherwise see.
 3. **Decisions made** — one numbered entry per choice you made: a product, design, or naming choice, and a tradeoff where you picked one side. Start the entry with the choice in bold. Give the `file:line` and the problem. End with `Rejected:` and each option not taken, with its reason in a few words. Put an entry for the smaller, safe option of a large-scope choice first, and mark it.
-4. **Deliberately not fixed** — one entry per item left unfixed for reason 1 (Scope) or reason 2 (Risk). Name the reason, and say what a fix would take.
+4. **Deliberately not fixed** — one entry per item left unfixed for reason 1 (Scope) or reason 2 (Risk), and each finding of a report-only run. Name the reason, and say what a fix would take.
 5. **Notes** — anything else the user may want to act on: adjacent problems outside the diff and follow-up work.
 6. **Verification** — the commands you ran and their results. If you ran no tests, say so plainly.
 

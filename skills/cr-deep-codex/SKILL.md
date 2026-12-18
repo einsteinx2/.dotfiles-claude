@@ -26,7 +26,7 @@ Arguments: `$ARGUMENTS`
    timeout of 3600000:
 
    ```
-   ${CLAUDE_SKILL_DIR}/codex-review.sh [--model <m>] [--effort <e>] [--base <ref>] [--scope '<text>'] <absolute path of the working directory>
+   ${CLAUDE_SKILL_DIR}/../../scripts/codex-review.sh [--model <m>] [--effort <e>] [--base <ref>] [--scope '<text>'] <absolute path of the working directory>
    ```
 
    An `xhigh` review takes 5 to 30 minutes. Until the script exits, do not edit a file and do

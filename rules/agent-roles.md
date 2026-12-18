@@ -4,7 +4,7 @@ A role names a kind of work that a subagent does. Give a role to each Agent call
 
 | Role | Agent calls |
 |------|-------------|
-| `implementer` | Each agent of `/cr-apply`. Each agent that does a work item of a plan. |
+| `implementer` | Each agent of `/cr-apply`. The fix agent of `/cr-codex`. Each agent that does a work item of a plan. |
 | `reviewer` | The one agent of `/cr`. |
 | `deep-reviewer` | Each review agent of `/cr-deep`. |
 
@@ -13,7 +13,8 @@ An Agent call that does other work, for example a search, has no role.
 Before each Agent call that has a role, find the model and the effort for the call. Find each
 of the two separately. Use the first source that gives a value:
 
-1. An argument of the skill call: `--model <alias>` or `--effort <level>`.
+1. An argument of the skill call: `--model <alias>` or `--effort <level>`. The `--model` and
+   `--effort` of `/cr-codex` are for Codex, not for its fix agent.
 2. An instruction of the user in this conversation.
 3. The row of the role in the role table of the user, if your instructions hold a role table.
 4. No value. Leave the parameter out of the Agent call. Claude Code applies its own default.

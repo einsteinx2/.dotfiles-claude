@@ -12,6 +12,8 @@ Finish each change that the user asks for with the two steps below.
    - If it does not, the branch carries earlier work. Scope the review explicitly:
      `/cr --fix — review only the last N commits, not the whole branch against main`.
      Without this, `/cr` reviews everything already landed on the branch again.
+   - If the user asks for reviews by Codex, in the conversation or in a rule, invoke
+     `/cr-codex` in place of `/cr --fix`. Pass the same scope text, with no `--fix`.
 
 Then stop and report what landed. Never push and never open a PR. The user validates the change
 and pushes it.

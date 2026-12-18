@@ -1,0 +1,96 @@
+---
+name: cr-codex
+description: Single-pass code review of the current branch + uncommitted changes by the Codex CLI, a model of another family; then one Claude agent checks each finding and fixes the valid ones. Codex runs its own cr skill, a mirror of /cr. Use it in place of /cr --fix when the user asks for reviews by Codex. With --fix, Codex applies the fixes itself, which needs CR_DEEP_CODEX_SANDBOX=danger-full-access. Pass --model / --effort to set the Codex model and reasoning effort; the default comes from the Codex profile `review`.
+disable-model-invocation: false
+argument-hint: "[--fix] [--model <codex model>] [--effort <level>] [scope]"
+---
+
+Run one Codex review, then start one Claude agent that fixes its findings. Do not review the
+code yourself, and do not change a file in the checkout. Without `--fix`, do not read the report
+of Codex: the fix agent reads it. Codex runs its own skill `cr` (`codex/skills/cr` of this repo):
+one reviewer in a fresh context, with the instructions of `codex/skills/cr/reviewer.md`, the
+Codex version of `agents/cr-reviewer.md`. The fix agent keeps the report and the fixes out of
+the context of this session, as the agent of `/cr --fix` does.
+
+Arguments: `$ARGUMENTS`
+
+### Steps
+
+1. Run `command -v codex`. If it prints nothing, stop. Tell the user to install the Codex CLI
+   and run `codex login`.
+2. Read the arguments:
+   - `--fix` lets Codex apply the fixes and commit them. Pass it on as `--fix`. Then no Claude
+     agent starts.
+   - `--model <model>` is a Codex model ID, for example `gpt-6.3-astra`. It is not a Claude
+     alias, and it does not apply to the fix agent.
+   - `--effort <level>` is a Codex reasoning effort: `low`, `medium`, `high`, or `xhigh`. It
+     does not apply to the fix agent.
+   - The rest is the scope. If the scope names a count of commits ("the last 3 commits"), pass
+     `--base HEAD~3`. If it names a ref or a commit, pass `--base <ref>`. Pass any other scope
+     text with `--scope '<text>'`. With no scope, pass neither option.
+3. Run the script in the background, with the Bash tool, `run_in_background: true`, and a
+   timeout of 3600000:
+
+   ```
+   ${CLAUDE_SKILL_DIR}/../../scripts/codex-review.sh --skill cr [--fix] [--model <m>] [--effort <e>] [--base <ref>] [--scope '<text>'] <absolute path of the working directory>
+   ```
+
+   Until the script exits, do not edit a file and do not run a git command that writes in this
+   checkout.
+4. Tell the user how to follow the review live. Read the output file of the background task
+   until it holds the `watch:` line (it comes in the first seconds). Give the user the `watch:`
+   command without the `watch: ` prefix. Then end your turn, or do work that changes nothing in
+   this checkout. If the script exits before it prints the `watch:` line, go to step 5.
+5. If the script prints `nothing to review`, say so and stop.
+6. If the script exits with a non-zero status, report the exit status and the lines it printed.
+   Do not run it again on your own, and start no fix agent. If the Codex skill is not linked, or
+   `--fix` needs another sandbox, the script says so: give its text to the user, and do not
+   change the setup. With `--fix`, Codex can have committed fixes before it failed: also run
+   `git status` and `git log --oneline -10`.
+7. If the script prints a `warning:` line, Codex changed the checkout in a report-only run, or
+   left the branch in a `--fix` run. Run `git status` and `git reflog -5`, and put the result
+   first in the final message. Do not undo the change on your own, and start no fix agent.
+8. If the script succeeds, it ends with the lines `report:`, `log:`, `session:`, `model:`,
+   `effort:`, and `resume:`. Note the path of the `report:` line.
+9. With `--fix`: read the report file. It is the handoff report of the Codex reviewer, with the
+   fixes of Codex. Run `git status` and `git log --oneline -10` to see the commits of Codex. Go
+   to "Final message".
+10. Without `--fix`: start the fix agent.
+    - Find the model and the effort for the role `implementer`. Find each of the two
+      separately. Use the first source that gives a value: an instruction of the user in this
+      conversation; the row `implementer` of the role table of the user; no value. The
+      arguments `--model` and `--effort` of this skill are for Codex: never pass them to the
+      agent.
+    - Call the Agent tool once with `subagent_type: cr-codex-fixer`. Pass `model` and `effort`
+      only if the step above gave a value. Never use `subagent_type: "fork"`. The prompt holds
+      the absolute path of the report file, the absolute path of the current working directory,
+      and the scope: the `--base` ref and the scope text, if any.
+    - If the agent type `cr-codex-fixer` is not available, use `general-purpose`. Start the
+      prompt with: "Read `${CLAUDE_SKILL_DIR}/../../agents/cr-codex-fixer.md` and follow it."
+    - Wait for the report of the agent. Until it reports, do not edit a file and do not run a
+      git command that writes in this checkout.
+
+### Final message
+
+1. Print `Reviewer: Codex <model>, effort <effort>`, from the output of the script.
+2. Without `--fix`, print `Agents: implementer on <model>, effort <effort>`. Take the model from
+   the `Model:` line of the report of the agent. Write `default` for an effort that you did not
+   pass.
+3. Follow the "Main session" lines at the end of the report: the report of the fix agent, or with
+   `--fix` the report of Codex. With `--fix`, say that Codex made the decisions of the report.
+4. Give the command for follow-up questions to the same Codex session: the `resume:` line of the
+   script, without the `resume: ` prefix. If the script printed no `resume:` line, leave this
+   item out.
+
+### Rules
+
+- Do not pass a sandbox or approval option to the script, and do not set
+  `CR_DEEP_CODEX_SANDBOX`. The user sets that variable.
+- Never push and never open a pull request.
+
+### Setup
+
+The setup of `/cr-deep-codex` applies (see the README). In addition, link the Codex skill `cr`
+into `~/.agents/skills`. `--fix` needs `CR_DEEP_CODEX_SANDBOX=danger-full-access`, because the
+other sandboxes keep `.git` read-only. Set it only on a machine that isolates Codex in another
+way, for example in the `~/.zshenv` of a VM.

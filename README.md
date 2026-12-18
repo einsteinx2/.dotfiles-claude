@@ -5,8 +5,8 @@ shows how the workflow works and why.
 
 This repo holds user-level Claude Code files: skills, rules, agents, and one hook. `install.sh`
 links each item into `~/.claude` and adds the hook to `~/.claude/settings.json`. Your own
-`CLAUDE.md`, skills, rules, and agents stay in place. The repo also holds one skill for the Codex
-CLI, which you link yourself. See [The `cr-deep` skill for Codex](#the-cr-deep-skill-for-codex).
+`CLAUDE.md`, skills, rules, and agents stay in place. The repo also holds two skills for the
+Codex CLI, which you link yourself. See [The skills for Codex](#the-skills-for-codex).
 
 ## What you get
 
@@ -41,6 +41,7 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 | `/commit` | Splits the uncommitted work into logical, self-contained commits. |
 | `/cr` | Starts one agent that reviews the current branch in one pass. `--fix` applies the fixes. `--model` and `--effort` set the model and the effort of the reviewer. |
 | `/cr-deep` | Reviews the current branch with several parallel agents and writes a report file. Prints the counts by severity and a short overview of the important findings. `--model` and `--effort` set the model and the effort of the review agents. |
+| `/cr-codex` | Starts a review of the current branch by the Codex CLI, in one pass, as `/cr` does. Then a Claude agent checks each finding and fixes the valid ones. With `--fix`, Codex does the fixes instead, if you give Codex full access. `--model` and `--effort` set the Codex model and its reasoning effort. See [Reviews by Codex](#reviews-by-codex). |
 | `/cr-deep-codex` | Starts a review of the current branch by the Codex CLI, a model of another family. Codex writes a report file in the format of `/cr-deep`. `--model` and `--effort` set the Codex model and its reasoning effort. See [Reviews by Codex](#reviews-by-codex). |
 | `/cr-apply` | Applies the findings of a `/cr-deep` or `/cr-deep-codex` report with up to 6 parallel fix agents. `--parallel` sets the number of agents. `--model` and `--effort` set the model and the effort of the fix agents. |
 | `/pr-comments` | Addresses the open review comments on a pull request. It fixes the valid comments, pushes the fixes, replies to each comment, and resolves each thread. It is the only skill that pushes, and only to the pull request that you start it on. |
@@ -52,10 +53,12 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 
 The items depend on each other:
 
-- `workflow.md` uses `/commit` and `/cr`.
+- `workflow.md` uses `/commit`, and `/cr` or `/cr-codex`.
 - `/cr` starts the agent `cr-reviewer` (`agents/cr-reviewer.md`).
 - `/cr-apply` reads the report of `/cr-deep` or `/cr-deep-codex`.
-- `/cr-deep-codex` runs the Codex CLI.
+- `/cr-deep-codex` and `/cr-codex` run `scripts/codex-review.sh`, which runs the Codex CLI with
+  the Codex skill `cr-deep` or `cr`.
+- `/cr-codex` starts the agent `cr-codex-fixer` (`agents/cr-codex-fixer.md`) for the fixes.
 - `/pr-comments` uses `/commit` and `/cr`.
 - `/dotfiles-models` writes the role file from `examples/agent-roles.local.md`.
 
@@ -67,8 +70,8 @@ The items depend on each other:
   [The hook for file edits in Bash](#the-hook-for-file-edits-in-bash)). On macOS, the Command
   Line Tools supply it together with `git`. Without `python3`, the script installs each other
   item and leaves the hook out.
-- Optional: the [Codex CLI](https://github.com/openai/codex), for `/cr-deep-codex` and for the Codex
-  version of `/cr-deep`.
+- Optional: the [Codex CLI](https://github.com/openai/codex), for `/cr-codex`, `/cr-deep-codex`,
+  and the Codex versions of `/cr` and `/cr-deep`.
 - Optional: the [GitHub CLI](https://cli.github.com) `gh`. `/pr-comments` needs it. The review
   skills use it to find the base branch of the open pull request.
 
@@ -125,7 +128,7 @@ If `CLAUDE_CONFIG_DIR` is set, both files are in that folder instead of `~/.clau
 
 | Role | Work |
 |------|------|
-| `implementer` | Writes the code for `/cr-apply` or for one work item of a plan. |
+| `implementer` | Writes the code for `/cr-apply`, for the fixes of a `/cr-codex` review, or for one work item of a plan. |
 | `reviewer` | Does the short review of `/cr` after each change. |
 | `deep-reviewer` | Does one angle of a `/cr-deep` review. |
 
@@ -188,19 +191,32 @@ values that the reviewer used. `/cr-deep` and `/cr-apply` print a line
 
 ## Reviews by Codex
 
-`/cr-deep-codex` gets a second opinion from a model of another family. It runs the Codex CLI, and
-Codex runs its own skill `cr-deep` (see
-[The `cr-deep` skill for Codex](#the-cr-deep-skill-for-codex)). Codex changes no code. If Codex
-changes the checkout anyway, the script prints a warning. The script writes the report of Codex
-to a file `code-review-<branch>-<date>-codex.md` at the repo root, in the format of `/cr-deep`.
-Claude then validates each finding with `/cr-apply` before it fixes anything.
+`/cr-deep-codex` and `/cr-codex` get a second opinion from a model of another family. Each runs
+the Codex CLI, and Codex runs its own skill: `cr-deep` or `cr` (see
+[The skills for Codex](#the-skills-for-codex)). Codex changes no code, except with
+`/cr-codex --fix`. If Codex changes the checkout anyway, the script prints a warning.
+
+- `/cr-deep-codex`: the script writes the report of Codex to a file
+  `code-review-<branch>-<date>-codex.md` at the repo root, in the format of `/cr-deep`. Claude
+  then validates each finding with `/cr-apply` before it fixes anything.
+- `/cr-codex`: one Codex reviewer writes the handoff report of `/cr` to a file in the temp
+  directory. The main session does not read it. It starts one Claude agent, `cr-codex-fixer`,
+  with the role `implementer`. The agent checks each finding against the code, fixes and commits
+  the valid ones, and returns a short report. Thus Codex does the review, Claude writes the code,
+  and the main session keeps a small context, as with `/cr --fix`.
+- `/cr-codex --fix`: Codex applies the fixes and commits them, and no Claude agent starts. This
+  needs `CR_DEEP_CODEX_SANDBOX=danger-full-access` (see below), because the other sandboxes keep
+  `.git` read-only. Without it, the script stops.
+
+To use `/cr-codex` in place of `/cr --fix` after each change, tell Claude so in the session or
+in a rule of your own, for example: "Review with `/cr-codex`."
 
 Set up Codex once:
 
 1. Install the Codex CLI and run `codex login`.
-2. Link the Codex skill `cr-deep`, as
-   [The `cr-deep` skill for Codex](#the-cr-deep-skill-for-codex) shows. If the link is missing,
-   the script stops and prints the commands.
+2. Link the Codex skills `cr-deep` and `cr`, as
+   [The skills for Codex](#the-skills-for-codex) shows. If a link is missing, the script stops
+   and prints the commands.
 3. Add this line to `~/.codex/config.toml`, above the first `[table]`. Codex then reads each
    `CLAUDE.md` of the project as it reads an `AGENTS.md`:
 
@@ -208,7 +224,7 @@ Set up Codex once:
    project_doc_fallback_filenames = ["CLAUDE.md"]
    ```
 
-4. Make the file `~/.codex/review.config.toml`. `/cr-deep-codex` uses this profile `review`:
+4. Make the file `~/.codex/review.config.toml`. Both skills use this profile `review`:
 
    ```toml
    model_reasoning_effort = "xhigh"
@@ -216,41 +232,49 @@ Set up Codex once:
 
 The script runs Codex with a read-only sandbox, also when the config or the profile gives more
 access. Only the environment variable `CR_DEEP_CODEX_SANDBOX` changes it. With the value
-`danger-full-access`, Codex can also run builds and tests to confirm a finding. Set it only on a
-machine that isolates Codex in another way, for example in the `~/.zshenv` of a VM.
+`danger-full-access`, Codex can also run builds and tests to confirm a finding, and
+`/cr-codex --fix` can commit its fixes. Set it only on a machine that isolates Codex in another
+way, for example in the `~/.zshenv` of a VM.
 
-The skill tells Codex to read `.claude/rules/<name>.md` when a `CLAUDE.md` names a rule. Thus
+Each skill tells Codex to read `.claude/rules/<name>.md` when a `CLAUDE.md` names a rule. Thus
 Codex follows the rules of the project with no copy of them for Codex.
 
 To run the review in a terminal, with no Claude session:
 
 ```sh
-~/.dotfiles-claude/skills/cr-deep-codex/codex-review.sh [--base <ref>] [--effort <level>] [<dir>]
+~/.dotfiles-claude/scripts/codex-review.sh [--skill cr [--fix]] [--base <ref>] [--effort <level>] [<dir>]
 ```
 
 The script prints a `watch:` line at the start: a `tail -f` command for the log, which fills
-while Codex works. `/cr-deep-codex` gives you this command too, so you can follow the review live.
+while Codex works. Both skills give you this command too, so you can follow the review live.
 
 To run the tests of the script, with a fake `codex` and a fake `gh`:
 
 ```sh
-~/.dotfiles-claude/skills/cr-deep-codex/tests/run-tests.sh
+~/.dotfiles-claude/scripts/tests/codex-review/run-tests.sh
 ```
 
-### The `cr-deep` skill for Codex
+### The skills for Codex
 
-`codex/skills/cr-deep` is the Codex version of `/cr-deep`, for use in a Codex session. It starts
-several review agents and writes a report that `/cr-apply` can read. `install.sh` does not link
-it. Link it once:
+`codex/skills` holds the Codex versions of two Claude skills, also for use in a Codex session:
+
+- `cr-deep`, the version of `/cr-deep`. It starts several review agents and writes a report that
+  `/cr-apply` can read.
+- `cr`, the version of `/cr`. It starts one reviewer with a fresh context. The instructions of
+  the reviewer are in `codex/skills/cr/reviewer.md`, the Codex version of `agents/cr-reviewer.md`.
+  If you change one of the two files, change the other too.
+
+`install.sh` does not link them. Link them once:
 
 ```sh
 mkdir -p ~/.agents/skills
 ln -s ~/.dotfiles-claude/codex/skills/cr-deep ~/.agents/skills/cr-deep
+ln -s ~/.dotfiles-claude/codex/skills/cr ~/.agents/skills/cr
 ```
 
-Then start Codex in the repository with `codex -p review`, and type `$cr-deep`. You can add
-`--fix` and a scope, for example `$cr-deep only the last 3 commits`. The review agents use the
-model and the effort of the session.
+Then start Codex in the repository with `codex -p review`, and type `$cr-deep` or `$cr`. You
+can add `--fix` and a scope, for example `$cr-deep only the last 3 commits`. The review agents
+use the model and the effort of the session.
 
 By default, Codex runs only a few agents at the same time, and the others wait. To run up to 12,
 add this to the end of `~/.codex/config.toml`. If the file already has an `[agents]` table, add
@@ -261,9 +285,10 @@ only the second line to that table:
 max_concurrent_threads_per_session = 12
 ```
 
-In a Codex session, Codex must be able to write the report to the repo root. `/cr-deep-codex`
-does not need this: it passes `--report-in-message`, and the script writes the report. If your
-Codex config gives no write access, add `-s workspace-write` to the command. That sandbox keeps
+In a Codex session, `$cr-deep` must be able to write the report to the repo root. `$cr` writes no
+report file, and `/cr-deep-codex` and `/cr-codex` pass `--report-in-message`, so the script
+writes the report.
+If your Codex config gives no write access, add `-s workspace-write` to the command. That sandbox keeps
 `.git` read-only, so Codex cannot commit in it. For `--fix`, use `-s danger-full-access`, which
 turns the sandbox off.
 
@@ -361,8 +386,8 @@ mv ~/.claude/backups/dotfiles-claude/<timestamp>-<pid>/skills/commit ~/.claude/s
 ```
 
 The script removes each link that points into this repo, and the entry of the hook in
-`settings.json`. It does not touch other items or the backups. If you linked the `cr-deep` skill
-for Codex, remove that link yourself: `rm ~/.agents/skills/cr-deep`.
+`settings.json`. It does not touch other items or the backups. If you linked the skills for
+Codex, remove the links yourself: `rm ~/.agents/skills/cr-deep ~/.agents/skills/cr`.
 
 ## Add or delete an item
 

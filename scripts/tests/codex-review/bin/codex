@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Fake codex for the tests of codex-review.sh. Writes a report to the -o path, its PID to
+# Fake codex for the tests of codex-review.sh. Writes a report to the -o path (a cr report if the
+# prompt starts with `$cr `, else a cr-deep report), its PID to
 # $TMPDIR/codex.pid, and the prompt to $TMPDIR/last-prompt.
 # FAKE_TOUCH=<path>: also write this file, to trigger the guard.
 # FAKE_SWITCH=1: also create and check out a new branch at HEAD, to trigger the guard.
+# FAKE_COMMIT=1: also add an empty commit on the branch, as a fix of --fix does.
 # FAKE_FAIL=1: exit 1 and write no report.
 # FAKE_NO_SUMMARY=1: write a report with no '## Summary' section.
 # FAKE_MANY_MODEL=1: print many more 'model:' lines after the header.
@@ -38,11 +40,19 @@ fi
 if [[ -n ${FAKE_TOUCH:-} ]]; then
   echo changed >>"$dir/$FAKE_TOUCH"
 fi
+if [[ -n ${FAKE_COMMIT:-} ]]; then
+  git -C "$dir" -c user.name=t -c user.email=t@t commit -q --allow-empty -m fake-fix
+fi
 if [[ -n ${FAKE_SWITCH:-} ]]; then
   git -C "$dir" checkout -q -b fake-other
 fi
 if [[ -n ${FAKE_NO_SUMMARY:-} ]]; then
   printf 'I have a question first.\n' >|"$out"
+  exit 0
+fi
+first=$(head -n 1 "$TMPDIR/last-prompt")
+if [[ $first == "\$cr "* ]]; then
+  printf 'Model: REVIEWER_PLACEHOLDER\n\n1. **Fixes applied**\n\nNone\n\n> Main session: print a short summary.\n' >|"$out"
   exit 0
 fi
 printf '# Code review: x\n\n- **Reviewer:** REVIEWER_PLACEHOLDER\n\n## Summary\n' >|"$out"

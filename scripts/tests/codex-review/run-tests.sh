@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests of codex-review.sh with a fake codex and a fake gh (tests/bin). Needs git, no Codex CLI.
-# Usage: skills/cr-deep-codex/tests/run-tests.sh
+# Usage: scripts/tests/codex-review/run-tests.sh
 
 # Each check passes the result of its condition as $?, on purpose.
 # The backticks in the grep patterns are Markdown, not command substitution.
@@ -8,8 +8,9 @@
 set -uo pipefail
 
 tests_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-script="$tests_dir/../codex-review.sh"
-base=$(mktemp -d "${TMPDIR:-/tmp}/cr-deep-codex-tests.XXXXXX")
+script="$tests_dir/../../codex-review.sh"
+repo_root=$(cd -P "$tests_dir/../../.." && pwd -P)
+base=$(mktemp -d "${TMPDIR:-/tmp}/codex-review-tests.XXXXXX")
 trap 'rm -rf "$base"' EXIT
 repo=$base/repo
 export PATH="$tests_dir/bin:$PATH"
@@ -20,6 +21,7 @@ export HOME=$base/home
 unset CR_DEEP_CODEX_SANDBOX
 mkdir -p "$repo" "$TMPDIR" "$CODEX_HOME" "$HOME/.agents/skills"
 ln -s "$tests_dir/../../../codex/skills/cr-deep" "$HOME/.agents/skills/cr-deep"
+ln -s "$tests_dir/../../../codex/skills/cr" "$HOME/.agents/skills/cr"
 
 git -C "$repo" init -q -b main
 echo one >"$repo/a.txt"
@@ -51,14 +53,53 @@ grep -q '` two$' "$TMPDIR/last-prompt" && ! grep -q '` one$' "$TMPDIR/last-promp
 
 out=$(HOME=$base/empty-home "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
 [[ $rc == 2 ]] && grep -q 'skill cr-deep is not linked: .*codex/skills/cr-deep ' <<<"$out"; check "a missing Codex skill exits 2" $?
-mkdir -p "$base/a b/skills/cr-deep-codex"
-cp "$script" "$base/a b/skills/cr-deep-codex/"
-out=$(HOME=$base/empty-home "$base/a b/skills/cr-deep-codex/codex-review.sh" --base HEAD~1 "$repo" 2>&1); rc=$?
+mkdir -p "$base/a b/scripts"
+cp "$script" "$base/a b/scripts/"
+out=$(HOME=$base/empty-home "$base/a b/scripts/codex-review.sh" --base HEAD~1 "$repo" 2>&1); rc=$?
 [[ $rc == 2 ]] && grep -qF '/a\ b/codex/skills/cr-deep ' <<<"$out"; check "the link command quotes a path with a space" $?
+# A skill calls the script as ${CLAUDE_SKILL_DIR}/../../scripts, through the link of install.sh.
+mkdir -p "$base/claude/skills"
+ln -s "$repo_root/skills/cr-codex" "$base/claude/skills/cr-codex"
+out=$(HOME=$base/empty-home "$base/claude/skills/cr-codex/../../scripts/codex-review.sh" --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 2 ]] && grep -qF "ln -s $repo_root/codex/skills/cr-deep " <<<"$out"; check "the script finds the clone through the link of a skill" $?
 mkdir -p "$base/codex-home-skill/skills"
 ln -s "$tests_dir/../../../codex/skills/cr-deep" "$base/codex-home-skill/skills/cr-deep"
 out=$(HOME=$base/empty-home CODEX_HOME=$base/codex-home-skill "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
 check "a skill in CODEX_HOME also works" $rc
+
+# The skill cr: the handoff report of one reviewer, outside the repo root.
+before=$(count_reports)
+out=$("$script" --skill cr --base HEAD~1 "$repo" 2>&1); rc=$?
+report=$(sed -n 's/^report: //p' <<<"$out")
+check "cr run exits 0" $rc
+[[ $(head -n 1 "$TMPDIR/last-prompt") == '$cr --report-in-message' ]]; check "the prompt starts the skill cr" $?
+[[ $report == "$TMPDIR"/codex-cr-* && $(count_reports) == "$before" ]]; check "cr report in the temp dir" $?
+[[ $(head -n 1 "$report") == 'Model: Codex fake-model, effort high' ]]; check "cr model line filled" $?
+out=$(HOME=$base/empty-home "$script" --skill cr --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 2 ]] && grep -q 'skill cr is not linked: .*codex/skills/cr ' <<<"$out"; check "a missing skill cr exits 2" $?
+out=$(FAKE_NO_SUMMARY=1 "$script" --skill cr --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 1 ]] && grep -q "no 'Main session:' lines" <<<"$out"; check "cr report with no handoff lines exits 1" $?
+out=$("$script" --skill other --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 2 ]]; check "unknown skill exits 2" $?
+out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access "$script" --fix --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 2 ]] && grep -q 'only with --skill cr' <<<"$out"; check "--fix without the skill cr exits 2" $?
+out=$("$script" --skill cr --fix --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 2 ]] && grep -q 'needs CR_DEEP_CODEX_SANDBOX=danger-full-access' <<<"$out"; check "--fix in a read-only sandbox exits 2" $?
+out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access FAKE_TOUCH=a.txt "$script" --skill cr --fix --base HEAD~1 "$repo" 2>&1); rc=$?
+check "cr --fix exits 0" $rc
+[[ $(head -n 1 "$TMPDIR/last-prompt") == '$cr --report-in-message --fix' ]]; check "the prompt passes --fix" $?
+! grep -q '^warning:' <<<"$out"; check "no warning for the changes of --fix" $?
+git -C "$repo" checkout -q -- a.txt
+out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access FAKE_COMMIT=1 "$script" --skill cr --fix --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 0 && $(git -C "$repo" log -1 --format=%s) == fake-fix ]] && ! grep -q '^warning:' <<<"$out"
+check "no warning for a commit of --fix" $?
+git -C "$repo" reset -q --soft HEAD~1
+out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access FAKE_SWITCH=1 "$script" --skill cr --fix --base HEAD~1 "$repo" 2>&1); rc=$?
+grep -q '^warning: Codex changed the checkout (the branch changed' <<<"$out"; check "warning when --fix leaves the branch" $?
+git -C "$repo" checkout -q main
+git -C "$repo" branch -q -D fake-other
+out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access FAKE_FAIL=1 "$script" --skill cr --fix --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 1 ]] && grep -q 'with --fix, Codex can have changed the checkout' <<<"$out"; check "a failed --fix run says to check the checkout" $?
 
 # The script names the session while Codex still runs: the fake holds until the test sees it.
 hold=$base/hold
