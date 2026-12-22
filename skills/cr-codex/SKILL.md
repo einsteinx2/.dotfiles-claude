@@ -1,6 +1,6 @@
 ---
 name: cr-codex
-description: Single-pass code review of the current branch + uncommitted changes by the Codex CLI, a model of another family; then, if the report has a finding, one Claude agent checks each finding and fixes the valid ones. Codex runs its own cr skill, a mirror of /cr. The review step of workflow.md follows this file in place of /cr --fix when the role file of the computer says "Review after each change: Codex". With --fix, Codex applies the fixes itself, which needs CR_DEEP_CODEX_SANDBOX=danger-full-access. Pass --model / --effort to set the Codex model and reasoning effort; the default comes from the row codex-reviewer of the role file, then from the Codex profile `review`.
+description: 'Single-pass code review of the current branch + uncommitted changes by the Codex CLI, a model of another family; then, if the report has a finding, one Claude agent checks each finding and fixes the valid ones. Codex runs its own cr skill, a mirror of /cr. The review step of workflow.md follows this file in place of /cr --fix when the role file of the computer says "Review after each change: Codex". With --fix, Codex applies the fixes itself, which needs CR_DEEP_CODEX_SANDBOX=danger-full-access. Pass --model / --effort to set the Codex model and reasoning effort; the default comes from the row codex-reviewer of the role file, then from the Codex profile `review`.'
 disable-model-invocation: true
 argument-hint: "[--fix] [--model <codex model>] [--effort <level>] [scope]"
 ---

@@ -2,7 +2,7 @@
 name: cleanup-claude-rules
 description: Review and clean up the CLAUDE.md files, the AGENTS.md files, and the rules files of the current repo, or the personal ones with --global. Verifies each fact against the repository, removes stale and unnecessary text, finds duplicates and contradictions, moves path-specific detail into path-scoped rules, and splits a file that Claude Code cuts, so that each session loads less text and no session misses a rule. Also reports the skills and agents that are over a limit. Claude does the mechanical work and asks the user to confirm judgement calls.
 disable-model-invocation: true
-argument-hint: [rules-dir] [--global] [--dry-run]
+argument-hint: "[rules-dir] [--global] [--dry-run]"
 allowed-tools: Read, Grep, Glob, Edit(**/CLAUDE.md), Edit(**/CLAUDE.local.md), Edit(**/AGENTS.md), Edit(**/.claude/rules/**), Edit(~/.claude/CLAUDE.md), Edit(~/.claude/rules/**), Bash(wc:*), Bash(git status:*), Bash(git diff:*), Bash(git ls-files:*), Bash(git check-ignore:*)
 ---
 
