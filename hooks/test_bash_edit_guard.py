@@ -136,6 +136,9 @@ for _index, (_name, _command) in enumerate(PASSED):
 
 
 def run_hook(stdin, env=None):
+    if env is None:
+        # A person can turn the guard off for their own sessions.
+        env = {k: v for k, v in os.environ.items() if k != 'CLAUDE_BASH_EDIT_GUARD'}
     return subprocess.run(
         [sys.executable, HOOK],
         input=stdin,

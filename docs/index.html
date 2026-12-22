@@ -725,7 +725,7 @@
   <div class="wrap">
     <p class="src">rules/agent-roles.md &middot; skills/dotfiles-models/SKILL.md</p>
     <h2>Choose a model and an effort for each role.</h2>
-    <p class="why">When Claude splits a task among subagents, the subagents use most of the tokens. <strong>You set their model separately from the model of your session.</strong> With no setup, each subagent uses the model of your session. To set the values, type <code>/dotfiles-models</code>. The skill asks plain questions and writes the two personal files after you confirm. You can also edit the files by hand.</p>
+    <p class="why">When Claude splits a task among subagents, the subagents use most of the tokens. <strong>You set their model separately from the model of your session.</strong> With no setup, each subagent uses the model of your session. To set the values, type <code>/dotfiles-models</code>. The skill asks two or three questions on one screen and writes the two personal files. Or say what you want: <code>/dotfiles-models reviews on high</code>. You can also edit the files by hand.</p>
     <div class="table-scroll">
       <table>
         <thead><tr><th>Scope</th><th>Where you set it</th><th>Example</th></tr></thead>
@@ -809,7 +809,7 @@
       <div class="card"><h3>/cleanup-memory</h3><p class="small">Checks each auto-memory of the project against the repo. It repairs the index, merges duplicates, and removes stale entries. It moves each rule that must always apply into a <code>CLAUDE.md</code> file or a rules file. You confirm the judgement calls.</p></div>
       <div class="card"><h3>/cleanup-claude-rules</h3><p class="small">Checks the <code>CLAUDE.md</code> files and the <code>.claude/rules/</code> files of the repo. It verifies each fact against the repo and removes stale text, duplicates, and conflicts. It moves path-specific detail into path-scoped rules, so each session loads less text. You confirm the judgement calls.</p></div>
       <div class="card"><h3>/dotfiles-update</h3><p class="small">Shows the new commits of this repo and the skills and rules that change. After you confirm, it updates the clone and runs <code>install.sh</code>.</p></div>
-      <div class="card"><h3>/dotfiles-models</h3><p class="small">Sets the model and the effort of the subagents with plain questions. It recommends values that fit your plan and warns before a model that can cost extra money. After you confirm one summary, it writes your two personal files. Then it sends the new values to your other open sessions on the same computer.</p></div>
+      <div class="card"><h3>/dotfiles-models</h3><p class="small">Sets the model and the effort of the subagents: two or three questions on one screen, or one sentence. It recommends values that fit your plan and asks before a model that can cost extra money. <code>undo</code> takes back the last change. The skill writes your two personal files. Then it sends the new values to your other open sessions on the same computer.</p></div>
     </div>
   </div>
 </section>

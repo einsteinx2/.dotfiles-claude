@@ -54,7 +54,7 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 | `/cleanup-memory` | Reviews and cleans the auto-memory folder of the current project, or of all projects with `--all`. Moves each rule that must always apply into a `CLAUDE.md` file or a rules file. |
 | `/cleanup-claude-rules` | Reviews and cleans the `CLAUDE.md` files and the rules files of the current repo, or the personal ones with `--global`. Removes stale text, duplicates, and conflicts, and moves path-specific detail into path-scoped rules. |
 | `/dotfiles-update` | Updates this repo and runs `install.sh`. |
-| `/dotfiles-models` | Sets the model and the effort of the subagents with a guided setup. If the Codex CLI is installed, it also turns reviews by Codex on or off. `show` prints the current setup. `reset` removes it. |
+| `/dotfiles-models` | Sets the model and the effort of the subagents, with two or three questions on one screen, or at once from a sentence. If the Codex CLI is installed, it also turns reviews by Codex on or off. `show` prints the current setup, `undo` takes back the last change, and `reset` removes the setup. |
 
 The items depend on each other:
 
@@ -73,7 +73,7 @@ The items depend on each other:
 
 - macOS or Linux.
 - `git` and `bash`. The bash 3.2 of macOS works.
-- `python3` 3.8 or later, for the hook (see
+- `python3` 3.8 or later, for `/dotfiles-models` and for the hook (see
   [The hook for file edits in Bash](#the-hook-for-file-edits-in-bash)). On macOS, the Command
   Line Tools supply it together with `git`. Without `python3`, the script installs each other
   item and leaves the hook out.
@@ -141,30 +141,56 @@ If `CLAUDE_CONFIG_DIR` is set, both files are in that folder instead of `~/.clau
 
 ### Set the values with `/dotfiles-models`
 
-In Claude Code, type `/dotfiles-models`. The skill shows the current setup. Then it asks you
-some plain questions:
+In Claude Code, type `/dotfiles-models`. It asks its questions on one screen:
 
-1. Do the subagents use the model of your session, one model for all, or a model for each role?
-2. Which model and which effort do you want?
-3. When does Claude give work to subagents?
-4. Only if the Codex CLI is installed: does the review after each change use Claude or Codex,
-   and which Codex model and effort do the Codex reviews use? See
-   [Reviews by Codex](#reviews-by-codex).
+1. **Which model?** One model for all subagents: Opus (recommended), Sonnet, or Fable if your plan
+   can offer it. The model of your session does not matter, so you can run the skill in a Haiku session.
+2. **How thorough?**
 
-The skill reads the plan of your account and marks one answer as recommended. If a model can
-cost money outside your plan, the skill warns you and asks for a separate "yes". Then it shows
-one summary. It writes the two files only after you confirm, and it backs up `settings.json`
-first.
+   | Choice | Coding | Review of each change | Deep review |
+   |--------|--------|-----------------------|-------------|
+   | Save usage | medium | medium | medium |
+   | Balanced | medium | high | high |
+   | Thorough | high | high | xhigh |
+
+3. **Who reviews each change?** Claude or Codex. The skill asks this only if the Codex CLI is
+   installed. See [Reviews by Codex](#reviews-by-codex).
+
+The recommended choice depends on your plan. In a test with 56 real problems, a review by Opus 5.6
+found 14 on `medium` (9 minutes), 23 on `high` (14 minutes), and 27 on `xhigh` (39 minutes).
+
+You can also say what you want. Then the skill asks nothing, and each other value stays:
+
+```
+/dotfiles-models reviews on high, deep reviews on xhigh
+/dotfiles-models use Sonnet for coding
+```
+
+If you have no setup yet, the skill also asks for the model or the effort that your sentence does
+not name. A sentence that names both needs no question: `/dotfiles-models use Opus, balanced`.
+
+A plain request works too, for example "from now on, run the reviews on high".
+
+- `/dotfiles-models show` prints the current setup and changes no file.
+- `/dotfiles-models undo` takes back the last change. A second `undo` brings it back. If
+  you edited the changed values by hand after that, `undo` stops and changes nothing.
+- `/dotfiles-models reset` removes the setup. Each subagent then uses the model of your session.
+
+The skill saves your choice at once and prints the old and the new values. It asks for a separate
+"yes" only before Fable, which can cost extra money. It needs `python3`.
 
 A new session loads the new values. The skill also sends them to each other open session on the
 same computer. Such a session uses them for each subagent with a role that it starts after the
-message. A subagent with no role can keep the old default until the session starts again. A
-subagent that runs at that time keeps its values. If you edit the files by hand, no session gets
+message. A subagent with no role can keep the old default until the session starts again. If you
+remove a default, for example with `reset`, each subagent of an open session can keep it until then.
+A subagent that runs at that time keeps its values. If you edit the files by hand, no session gets
 a message: tell each open session, or start it again.
 
-- `/dotfiles-models show` prints the current setup and changes no file.
-- `/dotfiles-models reset` removes the setup after you confirm. Each subagent then uses the
-  model of your session again.
+To run the tests of the script that writes the files:
+
+```sh
+python3 ~/.dotfiles-claude/skills/dotfiles-models/test_models.py
+```
 
 ### Set the values by hand
 

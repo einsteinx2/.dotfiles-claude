@@ -206,6 +206,12 @@ def run(action, settings_path, guard_path, backup_dir):
             f.write((body + newline).encode('utf-8'))
         if exists:
             os.chmod(temp, os.stat(target).st_mode & 0o777)
+        now = b''
+        if os.path.exists(target):
+            with open(target, 'rb') as f:
+                now = f.read()
+        if now != data:
+            raise ValueError('%s changed at the same time. Try again' % settings_path)
         os.rename(temp, target)
     except BaseException:
         _remove_file(temp)

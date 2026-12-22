@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'settings-hook.py')
 _spec = importlib.util.spec_from_file_location('settings_hook', TOOL)
@@ -296,6 +297,20 @@ class ToolTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertRegex(r.stderr, 'does not exist')
         self.assertEqual(os.readlink(link), self.path('missing.json'))
+
+    def test_the_tool_keeps_a_change_of_another_program(self):
+        file = self.path('settings.json')
+        write(file, '{}\n')
+
+        def slow_apply(*args):
+            write(file, '{"other": 1}\n')
+            return apply(*args)
+
+        with mock.patch.object(settings_hook, 'apply', slow_apply):
+            with self.assertRaisesRegex(ValueError, 'changed at the same time'):
+                settings_hook.run('add', file, GUARD, '')
+        self.assertEqual(read(file), '{"other": 1}\n')
+        self.assertEqual(os.listdir(os.path.dirname(file)), ['settings.json'])
 
     def test_remove_does_nothing_when_settings_json_is_absent(self):
         r = run('remove', self.path('settings.json'), GUARD)
