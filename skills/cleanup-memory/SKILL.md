@@ -256,10 +256,10 @@ Then do these steps:
 4. Show the exact text, the file, and the position. Ask the user to approve it. Group the
    promotions in one `AskUserQuestion` call where possible.
 5. If the user approves, make the edit and delete the memory in this run.
-   - If the target file is not in a repository, copy it into the backup directory before the
-     first edit.
-   - If the target file is in a repository, leave the edit as an uncommitted change. Git holds
-     the old text.
+   - If git does not track the target file, or if the file has an uncommitted change, copy it into
+     `targets/` in the backup directory before the first edit. Keep the directory names of the file
+     in the copy, so that two files of the same name stay apart.
+   - If the target file is in a repository, leave the edit as an uncommitted change.
    - If the target is a new `CLAUDE.local.md` or `<topic>.local.md` file in a repository, confirm
      with `git check-ignore` that git ignores it. If git does not ignore it, tell the user.
 6. If the user rejects the promotion, keep the memory and add the line
