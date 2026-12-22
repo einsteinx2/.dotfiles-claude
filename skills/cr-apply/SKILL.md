@@ -18,6 +18,12 @@ single test files. You run the full build and the full tests on a batch of integ
 one batch at a time, while the agents continue. Thus the coding runs in parallel, and the full
 builds and test runs do not compete for the CPU and the disk.
 
+**After a compaction of the conversation, read `${CLAUDE_SKILL_DIR}/SKILL.md` again in full before
+the next step.** Claude Code keeps at most the first 5,000 tokens of a skill, and the batch check,
+the agent prompt, Phase 2, and the rules come after them. Then continue at the step that you were at.
+The agents and the checks in the background still run, so do not resume as Phase 0b says: that
+resets the slot of an agent at work.
+
 Arguments: `$ARGUMENTS`
 
 ### Input
