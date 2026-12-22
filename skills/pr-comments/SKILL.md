@@ -106,7 +106,8 @@ Skip this step if no comment needs a change.
    into the report. This is round 1 of the review step of `workflow.md`. If that step uses Codex
    on this computer, run the `/cr-codex` flow in its place, with the same scope text.
 4. Push. After a rebase, use `git push --force-with-lease=<branch>:<before>`. Otherwise use a
-   plain `git push`. If the push fails, stop and tell the user. Do not use `--force`.
+   plain `git push`. If the instructions of the project name another safe form of the force push,
+   use that form. If the push fails, stop and tell the user. Do not use `--force`.
 5. Bring the title and the description of the PR up to date, as `workflow.md` says ("Keep the title
    and the description of a pull request current").
 
