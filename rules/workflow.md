@@ -60,6 +60,26 @@ or edits outside a git repo).
 
 If you are a subagent and your brief gives commit and review instructions, follow the brief.
 
+## Keep the title and the description of a pull request current
+
+A pull request often grows after it opens. The title and the description must be correct for all
+of its commits at the merge, not only for the first ones. After each push to an open pull request,
+do these steps in the same turn, and do not wait for the user to ask:
+
+1. Read the title and the description (`gh pr view <number> --json title,body`), and the commits
+   and the changed files of the whole pull request against its base branch.
+2. **The title** names the whole change. If the pull request started with one feature and now holds
+   more, name what they have in common, or the main parts.
+3. **The description** says what the pull request does now. Add what is new. Correct or delete each
+   statement that is no longer true: a removed part, an old name, a count, a test result, an open
+   point. Do not add a history of the changes ("Update: ...").
+4. If something is out of date, change it with `gh pr edit <number> --title "<title>" --body-file
+   <file>`. If both are still correct, change nothing.
+
+Keep what a person or a tool added: a checked box, a picture, an issue link, a note. Do this only for
+a pull request that you opened, or that the user asked you to work on. In the report, give the new
+title if it changed.
+
 ## Findings that you do not fix
 
 A review can find a real bug that is too large or too far from the change to fix in the same

@@ -107,7 +107,8 @@ Skip this step if no comment needs a change.
    on this computer, run the `/cr-codex` flow in its place, with the same scope text.
 4. Push. After a rebase, use `git push --force-with-lease=<branch>:<before>`. Otherwise use a
    plain `git push`. If the push fails, stop and tell the user. Do not use `--force`.
-5. If the PR description now says something false, update it with `gh pr edit --body-file`.
+5. Bring the title and the description of the PR up to date, as `workflow.md` says ("Keep the title
+   and the description of a pull request current").
 
 ## 5. Reply to each comment and resolve it
 
