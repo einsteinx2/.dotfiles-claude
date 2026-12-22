@@ -160,7 +160,8 @@ If a fix plan has no `Excluded:` line, add `Excluded: none` under the `Slots:` l
 
 Each agent works in its own git worktree, a **slot**. A slot stays in place for the whole run.
 When its agent finishes, the next slice uses the same slot. Thus the run creates no more than N
-worktrees, and only the first agent of a slot installs the dependencies for its light checks.
+worktrees, plus one for each failed slice, and only the first agent of a slot installs the
+dependencies for its light checks.
 
 - `<main clone>` is the parent directory of `git rev-parse --path-format=absolute --git-common-dir`.
 - `<slug>` is the name of the current branch with each `/` replaced by `-`.
