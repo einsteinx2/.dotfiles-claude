@@ -40,6 +40,7 @@ Apply no fix, and do not change a file or the git state. Put each finding under 
 - Where possible, amend the most appropriate existing commit in this branch if the fix directly relates to that code (cleaner history).
 - If the fix is unrelated or warrants its own commit, create one new commit per independent fix on top of the branch.
 - Never amend a pushed commit, inside or outside the scope of the review. A commit is pushed if `git branch -r --contains <sha>` prints a line. Put the fix for a pushed commit in a new commit on top of the branch. The one exception: the instructions of the project permit an amend of a pushed commit of an open pull request. Then you can amend a commit that is only in that pull request, never one that its base branch holds.
+- Keep the uncommitted work of the user. Do not put it in a fix commit or an amend: check `git diff --cached --ignore-submodules=none` before each commit, because a plain `git commit` takes each staged change. If a fix changes code that is not committed yet, leave the fix uncommitted too.
 - Verify each fix with the relevant test, build, or check. Add a regression test for a confirmed bug where it fits.
 - If the sandbox does not let you write a file or a commit, apply no fix. Put each finding under "Deliberately not fixed", with the reason "sandbox" and the fix that the finding needs.
 
