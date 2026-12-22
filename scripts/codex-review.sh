@@ -266,14 +266,14 @@ printf 'watch: tail -f %q\n' "$log"
 codex "${args[@]}" - <"$prompt" >|"$log" 2>&1 &
 codex_pid=$!
 # Codex names its session in the first lines of the log. Wait up to 2 minutes for it.
-for ((i = 0; i < 120; i++)); do
+for ((i = 0; i < 600; i++)); do
   early_session=$(first_value 'session id: ')
   if [[ -n $early_session ]]; then
     echo "session: $early_session"
     break
   fi
   kill -0 "$codex_pid" 2>/dev/null || break
-  sleep 1
+  sleep 0.2
 done
 status=0
 wait "$codex_pid" || status=$?
