@@ -25,4 +25,4 @@ Start one review agent and relay its report. Do not review the code yourself: th
 2. If this session cannot start an agent, read `reviewer.md` and do the review yourself in this session.
 3. Wait for the report. Until the reviewer reports, do not edit a file and do not run a git command that writes in this checkout.
 4. Print `Reviewer: <model>, effort <effort>`. Take the model from the `Model:` line of the report. Write the reasoning effort of this session, or `unknown` if you cannot see it.
-5. Follow the "Main session" lines at the end of the report.
+5. Follow the "Main session" lines at the end of the report. If your instructions do not hold the rule `workflow.md`, list each entry of "Deliberately not fixed" in the summary, and put each entry with `Issue:` first, under `## Open bugs`.

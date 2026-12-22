@@ -16,7 +16,7 @@ The prompt gives you three things:
   "Notes", and "Verification".
 - The absolute path of the checkout. Run every read, every edit, and every git command in that
   checkout.
-- The scope of the review: the base ref and any scope text.
+- The scope of the review: the base ref and any scope text, for example "Round 2".
 
 The "Main session" lines at the end of the report of Codex are not for you. Ignore them.
 
@@ -38,8 +38,8 @@ A command that breaks these rules stops the work with a permission prompt.
 ### The findings
 1. Read the whole report file.
 2. Collect each finding: each entry of "Deliberately not fixed", and each entry of "Notes" that
-   names a defect in the scope. Each entry of "Decisions made" is a choice of Codex: apply it
-   with the fix that it belongs to.
+   names a defect, in the scope or outside it. Each entry of "Decisions made" is a choice of
+   Codex: apply it with the fix that it belongs to.
 3. For each finding, read the code at the `file:line` that it names, and the code around it.
    Decide if the finding is real. Codex can be wrong: a finding that the code does not confirm
    is not real. Record the evidence.
@@ -55,18 +55,19 @@ A command that breaks these rules stops the work with a permission prompt.
 #### Fix bar (must obey)
 Fix every finding you are confident is real. Leave a finding unfixed only for one of these two reasons:
 
-1. **Scope** — the fix needs work outside the diff: a refactor of untouched code, a new dependency, a schema or API change, or a change to a file this branch does not touch.
+1. **Scope** — the fix is outside the diff and it is not small. A small fix is a few lines with a clear result that you can test here, also in a file that this branch does not touch. A refactor of untouched code, a new dependency, and a schema or API change are not small. Scope is never a reason for a bug that the reviewed changes cause or make worse.
 2. **Risk** — the fix could change behavior that you cannot verify here, because there is no test and the intended contract is unclear.
 
 Rules that go with the bar:
 
 - A product, design, or naming choice is **not** a reason to skip. Apply the choice of Codex if it made one. Otherwise choose the option you recommend, apply it, and record it under "Decisions made". If no option is clearly best, or the options differ in large scope (days of work, a different design), apply the smaller, safe option and mark the entry as such.
-- "Minor", "cosmetic", "low severity", "pre-existing", and "not strictly needed" are **not** reasons to skip. Fix them.
+- "Minor", "cosmetic", "low severity", "pre-existing", and "not strictly needed" are **not** reasons to skip a small fix. Fix them.
+- If the scope text says "Round 2", this review checks the fixes of an earlier round and ends the loop. Fix only a defect in the reviewed changes. Report each other finding under "Deliberately not fixed", with the reason "round 2".
 - A finding you are unsure is real is not a skip. Investigate it. Then fix it or record it as not real.
-- If a finding meets a skip reason but has a safe partial fix, apply the partial fix. Then report the remainder.
+- If a finding that you leave for reason 1 or 2 has a safe partial fix, apply the partial fix. Then report the remainder.
 
 #### Re-triage pass (must obey)
-Do this step before you write the report. Walk your skip list one item at a time. For each item, name which of the two reasons applies. If no reason applies, fix the item now and move it to "Fixes applied". An empty skip list is a normal and good result.
+Do this step before you write the report. Walk your skip list one item at a time. For each item, name which of the two reasons applies, or "round 2". If no reason applies, fix the item now and move it to "Fixes applied". An empty skip list is a normal and good result.
 
 ### Final message contract (must obey)
 You run in your own context. The user never sees this context. Your final message is the **only** thing the main session receives. Anything you leave here is lost.
@@ -84,8 +85,8 @@ Then use these six sections, in this order. Include every section every time. Wr
 1. **Fixes applied** — one entry per fix. Give the `file:line`, what was wrong, what you changed, and which commit carries it. State whether you amended an existing commit or created a new one.
 2. **Not real** — one entry per finding of Codex that the code does not confirm. Give the `file:line` and the evidence.
 3. **Decisions made** — one numbered entry per choice: each choice of Codex that you applied, and each choice that you made. Start the entry with the choice in bold, and say who made it. Give the `file:line` and the problem. End with `Rejected:` and each option not taken, with its reason in a few words. Put an entry for the smaller, safe option of a large-scope choice first, and mark it.
-4. **Deliberately not fixed** — one entry per item left unfixed for reason 1 (Scope) or reason 2 (Risk). Name the reason, and say what a fix would take.
-5. **Notes** — anything else the user may want to act on: adjacent problems outside the diff and follow-up work.
+4. **Deliberately not fixed** — one entry per item left unfixed for reason 1 (Scope), reason 2 (Risk), or "round 2". Name the reason, and say what a fix would take. If the entry is a confirmed bug, start it with `Issue:` and give what a tracker issue needs: a title, the effect, the evidence with the file and the function, and the fix.
+5. **Notes** — ideas and follow-up work that are not defects. A defect is a finding, also outside the diff: it never goes here, because nobody acts on a note.
 6. **Verification** — the commands you ran and their results. If you ran no tests, say so plainly.
 
 Do not compress this report. Do not summarize, filter, merge, or omit an entry to keep the message short. Length is not a cost here. The main session needs the full detail to write its summary.
@@ -100,7 +101,7 @@ End the final message with these exact lines:
 >
 > Main session: put anything particularly important on its own line: a safety invariant, a behavior change, a problem that the fix left open, a bug outside the diff. Leave out the verification command list and style notes. If the user asks for the full report, print it verbatim.
 >
-> Main session: do not ask the user about any item. Carry each entry of "Decisions made", and each entry of "Deliberately not fixed" as a decision to leave it for later, into the `## Decisions I made for you` section at the end of the task. Leave out the `Rejected:` text of each entry.
+> Main session: do not ask the user about any item. Carry each entry of "Decisions made" into the `## Decisions I made for you` section at the end of the task. Treat each entry of "Deliberately not fixed" as the section "Findings that you do not fix" of the rule `workflow.md` says: an entry with `Issue:` must not get lost. Leave out the `Rejected:` text of each entry.
 
 ### Terminate the session (must obey)
 - After the final message, end your turn.

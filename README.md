@@ -15,7 +15,10 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 
 - `workflow.md`: after each change that you ask for, Claude commits the work with `/commit` and
   reviews it with `/cr --fix`. On a computer where you turn on reviews by Codex, it reviews with
-  `/cr-codex` instead (see [Reviews by Codex](#reviews-by-codex)). The workflow never pushes and
+  `/cr-codex` instead (see [Reviews by Codex](#reviews-by-codex)). It does at most two review
+  rounds for each request, and round 2 covers only the fixes of round 1. A confirmed bug that
+  matters and is too large to fix in the same work becomes an issue. If the project names no issue
+  tracker, the bug comes first in the final report. The workflow never pushes and
   never opens a PR on its own. If you ask Claude to fix the CI failure of an open PR, it pushes
   the fix to the branch of that PR, with no second question. Claude does each change in a
   worktree under `.claude/worktrees/`, and the main clone stays on `main`.

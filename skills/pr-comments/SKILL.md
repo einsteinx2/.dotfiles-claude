@@ -103,8 +103,8 @@ Skip this step if no comment needs a change.
      conflict resolutions.
 3. Run `/cr --fix` and scope it to the fixes: "review only the changes in
    `git diff <before> HEAD`, which address these PR comments: <list>". Carry its decisions
-   into the report. If the review step of `workflow.md` uses Codex on this computer, run the
-   `/cr-codex` flow in its place, as that step says, with `<before>` as the base.
+   into the report. This is round 1 of the review step of `workflow.md`. If that step uses Codex
+   on this computer, run the `/cr-codex` flow in its place, with the same scope text.
 4. Push. After a rebase, use `git push --force-with-lease=<branch>:<before>`. Otherwise use a
    plain `git push`. If the push fails, stop and tell the user. Do not use `--force`.
 5. If the PR description now says something false, update it with `gh pr edit --body-file`.

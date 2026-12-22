@@ -8,7 +8,8 @@ argument-hint: "[report-path] [--group <name>] [--parallel <n>] [--model <alias>
 Apply the findings from a `/cr-deep` or `/cr-deep-codex` report. You are the **orchestrator**. You
 run in the main session. You plan the slices, start the agents, integrate their commits, and run
 the build and the tests. You do not read source files or diffs yourself, except to fix a check
-that failed. The agents do the work, and only their final messages enter your context.
+that failed and to settle the bugs that stay open (Phase 2). The agents do the work, and only
+their final messages enter your context.
 
 A deep review report holds 50 to 250 findings. One agent after another takes many hours. Thus
 this skill keeps up to N agents at work at all times, and it starts a new agent as soon as one
@@ -284,8 +285,10 @@ work in their own slots at the same time, and the integration does not touch the
    counts per status, one line for each fix that matters (a bug, a safety or money point, a
    behavior change), and each problem that `integrate-slices.sh` reports. Put anything
    particularly important on its own line: a safety invariant, a behavior change, a finding
-   left open, a defect outside the slice. Keep the decisions of the agent for
-   the final summary. If the user asks for the full messages, print them verbatim.
+   left open, a defect outside the slice. Add each such defect to the report as a finding with
+   the status `skipped(outside the slice)`, so that a resumed run still has it for Phase 2. Keep
+   the decisions of the agent for the final summary. If the user asks for the full messages,
+   print them verbatim.
 
 To **retire** a slot, keep its worktree and its branch as they are, and give it no other slice.
 The user can inspect the work in it. To keep N slots in use, create a new slot with the lowest
@@ -310,8 +313,8 @@ on a batch of integrated slices. Only one batch check runs at a time.
   that a fix must wait for (see below).
 - **The baseline check** runs once in each run of this skill, before the first integration. Run the full
   set of commands. Record each failure. A later failure that the baseline shows too is not a
-  failure of a slice. Fix it like the other failures if the fix is small. Otherwise list it in
-  the final summary.
+  failure of a slice. Fix it like the other failures if the fix is small. Otherwise settle it in
+  Phase 2.
 - **When a batch check is due.** A check is due if no check runs and two or more slices are
   `integrated`. A check is also due if one slice is `integrated` and no agent works.
 - **If the check passes,** set each `integrated` slice that it covered to `done`.
@@ -437,8 +440,8 @@ agent, or finder. Do not use any multi-agent orchestration. One agent does this 
      sentence on why, and `Rejected:` with each option not taken and its reason in a few words.
      The orchestrator prints the choice and the sentence on why. Mark a smaller, safe
      option of a large-scope choice. Do not ask the user; the orchestrator lists them,
-   - notes: a finding you were unsure about, an adjacent defect outside the set, a change that
-     you could not check.
+   - notes: a finding you were unsure about, an adjacent defect outside the set (with the file,
+     the function, and the evidence), a change that you could not check.
 ```
 
 ### Phase 2: after the last slice
@@ -453,10 +456,15 @@ agent, or finder. Do not use any multi-agent orchestration. One agent does this 
    - `git worktree list` shows a slot of another run, a path that contains
      `/.claude/worktrees/cr-apply-`. That run can rely on the patterns: without them, its
      integration fails on the check output, and its slot reset deletes the check output.
-3. Run a final batch check with the full set of commands, also if the last batch check passed.
+3. Settle each bug that is still open: each `skipped` finding, and each failure that the baseline
+   check left. Treat it as the section "Findings that you do not fix" of the rule `workflow.md`
+   says. If that section asks for a fix, make it yourself, and commit and fold it as in "Batch
+   check". Write the result into the `- **Status:**` line of the finding: `fixed(...)`, or
+   `skipped(<reason>, <link of the issue, if any>)`.
+4. Run a final batch check with the full set of commands, also if the last batch check passed.
    It covers each package, not only the packages of the last batch. Fix its failures as in
    "Batch check".
-4. Verify the branch state:
+5. Verify the branch state:
    - `git status --porcelain` shows only untracked files.
    - `git log --format=%s <REWRITE_BASE>..HEAD | grep -cE '^(fixup|amend|squash)!'` prints `0`.
    - `git rev-list --count <MERGE_BASE>..HEAD` grew only by the normal commits that the agents
@@ -467,6 +475,7 @@ agent, or finder. Do not use any multi-agent orchestration. One agent does this 
 
 When the loop stops, report:
 
+- the open bugs and the links of the issues of Phase 2, first,
 - counts per status: fixed, skipped, n/a, failed, and the number of findings in slices that
   are still `open`,
 - each `failed` slice with its reason, its slot path, and its branch, and each `open` slice
@@ -484,16 +493,15 @@ When the loop stops, report:
 - one line `Agents: implementer on <model>, effort <effort>`. Write `default` for a value that
   you did not pass. Use only this line format for the model and the effort of the agents,
 - a `## Decisions I made for you` section, last: every decision entry of every agent, in table
-  order, with the marked smaller, safe options first, and each `skipped` finding as a decision
-  to leave it for later. Leave out the `Rejected:` text of each entry. Do not ask the user
-  about any of them.
+  order, with the marked smaller, safe options first. Leave out the `Rejected:` text of each
+  entry. Do not ask the user about any of them.
 
 ### Rules
 
 - Never push. Never open a pull request. The user validates and pushes.
 - Never rewrite a commit that is in the base branch. Never rewrite a pushed commit of the
   branch unless the user says so.
-- A fix that you make yourself (a build failure after an integration, a check that fails)
+- A fix that you make yourself (a check that fails, an open bug of Phase 2)
   follows the commit placement rule of the agents: amend first, a new commit as the fallback.
 - Never use bare `git stash`.
 - Never run two agents in the same checkout at the same time. Each agent uses its own slot.

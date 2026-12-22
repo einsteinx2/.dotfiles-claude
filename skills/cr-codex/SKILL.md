@@ -30,7 +30,9 @@ Arguments: `$ARGUMENTS`
      of the section "Reviews by Codex" of the role file in your instructions. If the cell is
      empty or absent, pass nothing: the Codex profile `review` gives the value.
    - The rest is the scope. If the scope names a count of commits ("the last 3 commits"), pass
-     `--base HEAD~3`. If it names a ref or a commit, pass `--base <ref>`. Pass any other scope
+     `--base HEAD~3`. If it names a ref or a commit, pass `--base <ref>`. If it names a diff
+     (`git diff <sha> HEAD`, for example in round 2), pass `--base <sha>` and also the whole text
+     with `--scope`: after a fold, the base alone covers more than the diff. Pass any other scope
      text with `--scope '<text>'`. With no scope, pass neither option.
 3. Run the script in the background, with the Bash tool, `run_in_background: true`, and a
    timeout of 3600000:

@@ -26,6 +26,15 @@ Finish each change that the user asks for with the two steps below.
      `$CLAUDE_CONFIG_DIR`, or `~/.claude` if that variable is not set. Give the Read tool the
      absolute path. In that file, `${CLAUDE_SKILL_DIR}` is the folder of the file, and
      `$ARGUMENTS` is the same scope text that `/cr --fix` gets, with no `--fix`.
+   - **The rounds.** Do at most two review rounds for one request of the user. A thorough
+     reviewer always finds one more thing, so the count ends the work, not an empty report.
+     - Before round 1, record `git rev-parse HEAD` as `<before-fixes>`.
+     - Run round 2 only if the fixes of round 1 change behavior, not only comments, docs, or
+       tests. Its scope text is: "Round 2: review only the fixes of round 1, the diff
+       `git diff <before-fixes> HEAD`".
+     - After round 2, fix only a defect that it found in the changes of this work, and test the
+       fix. Start no round 3. The next section covers each other finding.
+     - A new request of the user starts a new count.
 
 Then stop and report what landed. Never push and never open a PR. The user validates the change
 and pushes it.
@@ -35,7 +44,8 @@ failure of an open pull request, push the fix after the review step. Do not ask 
 
 - Push only to the head branch of that pull request.
 - Push only the commits that fix the CI failure. Before the push, run `git fetch origin`. Then
-  check that `git log origin/<branch>..HEAD` lists no other work.
+  check that `git log origin/<branch>..HEAD` lists no other work. If the review put an unrelated
+  fix on top, push only the commits below it: `git push origin <sha>:<branch>`.
 - Use a plain push. If the fix itself is a rebase of the branch, use
   `git push --force-with-lease --force-if-includes`, never `--force`.
 - If the push fails because the remote branch has new commits, stop and tell the user. Do not
@@ -49,6 +59,30 @@ Skip both steps only when the work touches no file under version control (pure i
 or edits outside a git repo).
 
 If you are a subagent and your brief gives commit and review instructions, follow the brief.
+
+## Findings that you do not fix
+
+A review can find a real bug that is too large or too far from the change to fix in the same
+work. A line in a report gets lost, and then the bug stays in the code. Do the first item that
+fits, for each such finding of a review or of your own work. A report-only review (`/cr` or
+`/cr-deep` with no `--fix`) is the exception: report its findings, fix nothing, and file nothing.
+
+1. **The change causes the bug or makes it worse:** fix it now, at any size.
+2. **The fix is small** (a few lines with a clear result that you can test, in any file, with no
+   new dependency and no schema or API change): fix it now, in the same round. After round 2, go
+   to item 3.
+3. **It is a confirmed bug with an effect that matters** (wrong behavior, lost data, money,
+   safety, security, or a crash): file an issue at once. Do not ask first.
+   - Do this only if the instructions of the project name an issue tracker, and follow its rules
+     for labels and links. With no tracker, or if you cannot file the issue, put the bug first in
+     the final report, under the heading `## Open bugs`. Do the same for a security bug if the
+     tracker is public.
+   - Confirm the bug in the code yourself. Then search the open issues. If one covers the bug,
+     use it and file no second one.
+   - Write one issue for one cause, not one for each place. Give the effect, the evidence with
+     the file and the function, and the fix that you recommend.
+   - List the link of each issue in the final report.
+4. **Anything else** (a style point, an idea, a finding that you cannot confirm): drop it.
 
 ## Do each change in a worktree, never in the main clone
 
@@ -142,7 +176,8 @@ disagree with.
 - Still ask before an action that is hard to undo or that reaches outside the repository: a
   push, a PR, a deletion of data, an issue that the user did not ask for. Two exceptions permit
   a push with no second question: a fix for the CI of an open pull request (see "Standard
-  implementation workflow"), and the `/pr-comments` skill.
+  implementation workflow"), and the `/pr-comments` skill. One exception permits an issue: a
+  confirmed bug (see "Findings that you do not fix").
 - If the work writes a plan document, record each decision in the plan too, with the option
   that it rejects.
 
@@ -159,8 +194,8 @@ At the end of the task, after any `/cr` report, give a section with the heading
   the user can ask for them.
 - Keep the items in a fixed order: the flagged item of a large-scope decision first, then the
   order of the work.
-- After the list, give a short bulleted list of the notes that you left as they are (for
-  example, review notes that are not decisions), and say that the user can ask for a change.
+- Add no list of notes that you left as they are. "Findings that you do not fix" says what
+  happens to each of them.
 
 Example item:
 

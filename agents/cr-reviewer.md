@@ -53,22 +53,24 @@ Apply no fix, and do not change a file or the git state. Put each finding under 
 - Where possible, amend the most appropriate existing commit in this branch if the fix directly relates to that code (cleaner history).
 - If the fix is unrelated or warrants its own commit, create one new commit per independent fix on top of the branch.
 - Never amend a pushed commit, inside or outside the scope of the review. A commit is pushed if `git branch -r --contains <sha>` prints a line. Put the fix for a pushed commit in a new commit on top of the branch.
+- Verify each fix with the relevant test, build, or check. Add a regression test for a confirmed bug where it fits.
 
 #### Fix bar (must obey)
 Fix every finding you are confident is real. Leave a finding unfixed only for one of these two reasons:
 
-1. **Scope** — the fix needs work outside the diff: a refactor of untouched code, a new dependency, a schema or API change, or a change to a file this branch does not touch.
+1. **Scope** — the fix is outside the diff and it is not small. A small fix is a few lines with a clear result that you can test here, also in a file that this branch does not touch. A refactor of untouched code, a new dependency, and a schema or API change are not small. Scope is never a reason for a bug that the reviewed changes cause or make worse.
 2. **Risk** — the fix could change behavior that you cannot verify here, because there is no test and the intended contract is unclear.
 
 Rules that go with the bar:
 
 - A product, design, or naming choice is **not** a reason to skip. Choose the option you recommend, apply it, and record it under "Decisions made". If no option is clearly best, or the options differ in large scope (days of work, a different design), apply the smaller, safe option and mark the entry as such.
-- "Minor", "cosmetic", "low severity", "pre-existing", and "not strictly needed" are **not** reasons to skip. Fix them.
+- "Minor", "cosmetic", "low severity", "pre-existing", and "not strictly needed" are **not** reasons to skip a small fix. Fix them.
+- If the scope text says "Round 2", this review checks the fixes of an earlier round and ends the loop. Fix only a defect in the reviewed changes. Report each other finding under "Deliberately not fixed", with the reason "round 2".
 - A finding you are unsure is real is not a skip. Investigate it. Then fix it or drop it as not a finding.
-- If a finding meets a skip reason but has a safe partial fix, apply the partial fix. Then report the remainder.
+- If a finding that you leave for reason 1 or 2 has a safe partial fix, apply the partial fix. Then report the remainder.
 
 #### Re-triage pass (must obey)
-Do this step before you write the report. Walk your skip list one item at a time. For each item, name which of the two reasons applies. If no reason applies, fix the item now and move it to "Fixes applied". An empty skip list is a normal and good result.
+Do this step before you write the report. Walk your skip list one item at a time. For each item, name which of the two reasons applies, or "round 2". If no reason applies, fix the item now and move it to "Fixes applied". An empty skip list is a normal and good result.
 
 ### Final message contract (must obey)
 You run in your own context. The user never sees this context. Your final message is the **only** thing the main session receives. Anything you leave here is lost.
@@ -86,8 +88,8 @@ Then use these six sections, in this order. Include every section every time. Wr
 1. **Fixes applied** — one entry per fix. Give the `file:line`, what was wrong, what you changed, and which commit carries it. State whether you amended an existing commit or created a new one.
 2. **Confirmed correct** — one entry per thing you checked and found sound. Say what you checked and why it holds. This section is the validation detail the user cannot otherwise see.
 3. **Decisions made** — one numbered entry per choice you made: a product, design, or naming choice, and a tradeoff where you picked one side. Start the entry with the choice in bold. Give the `file:line` and the problem. End with `Rejected:` and each option not taken, with its reason in a few words. Put an entry for the smaller, safe option of a large-scope choice first, and mark it.
-4. **Deliberately not fixed** — one entry per item left unfixed for reason 1 (Scope) or reason 2 (Risk), and each finding of a report-only run. Name the reason, and say what a fix would take.
-5. **Notes** — anything else the user may want to act on: adjacent problems outside the diff and follow-up work.
+4. **Deliberately not fixed** — one entry per item left unfixed for reason 1 (Scope), reason 2 (Risk), or "round 2", and each finding of a report-only run. Name the reason, and say what a fix would take. If the entry is a confirmed bug, start it with `Issue:` and give what a tracker issue needs: a title, the effect, the evidence with the file and the function, and the fix. Do this for an entry of a `--fix` run only.
+5. **Notes** — ideas and follow-up work that are not defects. A defect is a finding, also outside the diff: it never goes here, because nobody acts on a note.
 6. **Verification** — the commands you ran and their results. If you ran no tests, say so plainly.
 
 Do not compress this report. Do not summarize, filter, merge, or omit an entry to keep the message short. Length is not a cost here. The main session needs the full detail to write its summary.
@@ -101,7 +103,7 @@ End the final message with these exact lines:
 >
 > Main session: put anything particularly important on its own line: a safety invariant, a behavior change, a problem that the review left open, a bug outside the diff. Leave out "Confirmed correct", the verification command list, and style notes. If the user asks for the full report, print it verbatim.
 >
-> Main session: do not ask the user about any item. Carry each entry of "Decisions made", and each entry of "Deliberately not fixed" as a decision to leave it for later, into the `## Decisions I made for you` section at the end of the task. Leave out the `Rejected:` text of each entry.
+> Main session: do not ask the user about any item. Carry each entry of "Decisions made" into the `## Decisions I made for you` section at the end of the task. Treat each entry of "Deliberately not fixed" as the section "Findings that you do not fix" of the rule `workflow.md` says: an entry with `Issue:` must not get lost. Leave out the `Rejected:` text of each entry.
 
 ### Terminate the session (must obey)
 - After the final message, end your turn.

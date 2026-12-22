@@ -211,6 +211,12 @@ out=$(FAKE_PR_BASE="batch" "$script" "$repo" 2>&1); rc=$?
 grep -qF -- '- Base: `origin/batch`' "$TMPDIR/last-prompt" && ! grep -q 'three$' "$TMPDIR/last-prompt"; check "the base of the pull request wins" $?
 out=$(FAKE_PR_BASE="not-fetched" "$script" "$repo" 2>&1); rc=$?
 [[ $rc == 2 ]] && grep -q 'base not-fetched is not fetched' <<<"$out"; check "a pull request base that is not fetched exits 2" $?
+# Round 2 passes the commit before the fixes as the base. An amend can have rewritten it.
+before_fixes=$(git -C "$repo" rev-parse HEAD)
+git -C "$repo" -c user.name=t -c user.email=t@t commit -q --amend --allow-empty -m "four fixed"
+out=$(FAKE_PR_BASE="not-fetched" "$script" --skill cr --base "$before_fixes" --scope "Round 2: git diff $before_fixes HEAD" "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -q 'four fixed$' "$TMPDIR/last-prompt" && ! grep -q 'three$' "$TMPDIR/last-prompt" &&
+  grep -qF "from the user: Round 2: git diff $before_fixes HEAD" "$TMPDIR/last-prompt"; check "a base that an amend rewrote covers the new commit" $?
 git -C "$repo" switch -q --detach topic
 out=$("$script" "$repo" 2>&1); rc=$?
 [[ $rc == 0 ]] && grep -qF -- '- Base: `origin/main`' "$TMPDIR/last-prompt"; check "default base with a detached HEAD" $?

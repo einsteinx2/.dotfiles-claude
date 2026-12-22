@@ -489,8 +489,8 @@
       <li data-who="you"><span class="who">You</span><h3>Ask for a change</h3><p>A feature, a fix, a refactor. Any size.</p></li>
       <li data-who="claude"><span class="who">Claude</span><h3>Make the change</h3><p>The normal work in the main session.</p></li>
       <li data-who="claude"><span class="who">Claude &middot; automatic</span><h3><code>/commit</code></h3><p>Split the work into logical, self-contained commits.</p></li>
-      <li data-who="fork"><span class="who">Fresh context &middot; automatic</span><h3><code>/cr --fix</code></h3><p>Review only the new commits. Search the repository for the same bug. Fix each real finding. Amend the fixes.</p></li>
-      <li data-who="you"><span class="who">You</span><h3>Validate and push</h3><p>Read the report. Answer the open questions. Push when you agree.</p></li>
+      <li data-who="fork"><span class="who">Fresh context &middot; automatic</span><h3><code>/cr --fix</code></h3><p>Review only the new commits. Search the repository for the same bug. Fix each real finding. Amend the fixes. If the fixes change behavior, a second and last round reviews only the fixes.</p></li>
+      <li data-who="you"><span class="who">You</span><h3>Validate and push</h3><p>Read the report and its decisions. Push when you agree.</p></li>
     </ol>
     <div class="legend">
       <span style="--c: var(--ink)">you</span>
@@ -587,12 +587,12 @@
     <div class="grid g2">
       <div class="card">
         <h3>The fix bar</h3>
-        <p class="small">The review fixes every finding that it is sure is real. It can leave a finding unfixed for one of two reasons only:</p>
+        <p class="small">The review fixes every finding that it is sure is real. The first round can leave a finding unfixed for one of two reasons only:</p>
         <div class="bar">
-          <div><b>Scope</b>The fix needs work outside the diff.</div>
+          <div><b>Scope</b>The fix is outside the diff, it is not small, and the change did not cause the bug or make it worse.</div>
           <div><b>Risk</b>No test, and the contract is unclear.</div>
         </div>
-        <p class="small muted">"Minor" and "pre-existing" are not reasons to skip. A product, design, or naming choice is not one either: the review applies the option it recommends and records it. Before the report, a re-triage pass checks each skipped item again.</p>
+        <p class="small muted">"Minor" and "pre-existing" are not reasons to skip a small fix. A product, design, or naming choice is not one either: the review applies the option it recommends and records it. Before the report, a re-triage pass checks each skipped item again.</p>
       </div>
       <div class="card">
         <h3>The report</h3>
@@ -605,7 +605,7 @@
           <li>Notes</li>
           <li>Verification: the commands it ran</li>
         </ol>
-        <p class="small muted" style="margin-top:0.6rem">Claude does not stop to ask. It lists items 3 and 4 at the end of the task under "Decisions I made for you", and you change the ones you disagree with.</p>
+        <p class="small muted" style="margin-top:0.6rem">Claude does not stop to ask. It lists item 3 at the end of the task under "Decisions I made for you", and you change the ones you disagree with. A confirmed bug of item 4 that matters becomes an issue in the tracker of the project. If the project names no tracker, the bug comes first in the final report.</p>
       </div>
     </div>
   </div>
@@ -648,7 +648,7 @@
       <li><b>No rewrite of pushed commits</b><span>The reviews and <code>/cr-apply</code> amend only a commit that no remote branch holds. A fix for a pushed commit goes in a new commit on top. <code>/cr-apply</code> rewrites pushed commits only if you say so.</span></li>
       <li><b>Backup before bulk fixes</b><span><code>/cr-apply</code> creates a backup branch, and prints the restore command at the end.</span></li>
       <li><b>No shared stash</b><span><code>/cr-apply</code> and <code>/ff-merge</code> never use <code>git stash</code>. All worktrees share one stash stack.</span></li>
-      <li><b>Decisions come to you</b><span>Claude applies the recommended choice and lists it at the end, so you can change it. A fix that is too risky, or that needs work outside the diff, stays open in the report.</span></li>
+      <li><b>Decisions come to you</b><span>Claude applies the recommended choice and lists it at the end, so you can change it. A bug that matters and that the work does not fix becomes an issue, or comes first in the final report.</span></li>
     </ul>
   </div>
 </section>

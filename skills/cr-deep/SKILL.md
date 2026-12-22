@@ -113,13 +113,13 @@ Apart from the overview and the decisions, do not echo the findings into the cha
 #### Fix bar (must obey)
 Fix every finding you are confident is real. Leave a finding unfixed only for one of these two reasons:
 
-1. **Scope** — the fix needs work outside the diff: a refactor of untouched code, a new dependency, a schema or API change, or a change to a file this branch does not touch.
+1. **Scope** — the fix is outside the diff and it is not small. A small fix is a few lines with a clear result that you can test here, also in a file that this branch does not touch. A refactor of untouched code, a new dependency, and a schema or API change are not small. Scope is never a reason for a bug that the reviewed changes cause or make worse.
 2. **Risk** — the fix could change behavior that you cannot verify here, because there is no test and the intended contract is unclear.
 
 Rules that go with the bar:
 
 - A product, design, or naming choice is **not** a reason to skip. Apply the option of the finding's `Decision` line and record it under "Decisions made".
-- "Minor", "cosmetic", "low severity", "pre-existing", and "not strictly needed" are **not** reasons to skip. Fix them.
+- "Minor", "cosmetic", "low severity", "pre-existing", and "not strictly needed" are **not** reasons to skip a small fix. Fix them.
 - A finding you are unsure is real is not a skip. Investigate it. Then fix it, or keep it in the report with the status `n/a` and the evidence that it is not real.
 - If a finding meets a skip reason but has a safe partial fix, apply the partial fix. Then report the remainder.
 
@@ -127,9 +127,11 @@ Rules that go with the bar:
 Do this step before you write the final message. Walk your skip list one item at a time. For each item, name which of the two reasons applies. If no reason applies, fix the item now and move it to "Fixes applied". An empty skip list is a normal and good result.
 
 ### Final message (fix mode)
-The report file carries the full finding detail. Before you write the final message, add a `- **Status:**` line to each finding in the report file: `fixed(<commit>)`, `skipped(<reason 1 or 2, and what a fix would take>)`, or `n/a(<evidence>)` for a finding that is not real.
+Before you write the final message, treat each skipped finding as the section "Findings that you do not fix" of the rule `workflow.md` says. If your instructions do not hold that rule, name each skipped bug under **Important**.
 
-Your final message is a short summary. It holds, in this order:
+The report file carries the full finding detail. Add a `- **Status:**` line to each finding in it: `fixed(<commit>)`, `skipped(<reason 1 or 2, what a fix would take, and the link of the issue, if any>)`, or `n/a(<evidence>)` for a finding that is not real.
+
+Your final message is a short summary. After any `## Open bugs`, it holds, in this order:
 
 1. **Findings** — the severity counts, then the overview of the important findings.
 2. **Commits** — the commits after the amends, and the new commits.
@@ -139,7 +141,7 @@ Your final message is a short summary. It holds, in this order:
 6. **Report file** — the path of the report file.
 7. **Agents** — the `Agents:` line.
 
-Leave out the full finding detail, the checks that passed, and style notes. If the user asks for the full detail, point to the report file. Do not ask the user about any item. End the final message with a `## Decisions I made for you` section: one numbered entry per choice you applied (the finding ID, the choice in bold, and one or two sentences on why, with no `Rejected:` text; the smaller, safe options of large-scope choices first and marked), and each finding not fixed as a decision to leave it for later.
+Leave out the full finding detail, the checks that passed, and style notes. If the user asks for the full detail, point to the report file. Do not ask the user about any item. End the final message with a `## Decisions I made for you` section: one numbered entry per choice you applied (the finding ID, the choice in bold, and one or two sentences on why, with no `Rejected:` text; the smaller, safe options of large-scope choices first and marked).
 
 ### Depth
 Default to high thoroughness: cover each angle in full. Respect any explicit depth of review that the user asks for. This section is about the depth of the review. It does not set the `effort` parameter of the angle agents; the section "Model and effort of the review agents" sets that parameter.
