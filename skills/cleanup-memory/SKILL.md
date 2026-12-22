@@ -53,7 +53,8 @@ Arguments: `$ARGUMENTS`
 Use this section only for `--all`.
 
 1. Find each `memory` directory under `~/.claude/projects/`. If `CLAUDE_CONFIG_DIR` is set, use
-   its `projects/` directory. Skip a directory that holds no memory file.
+   its `projects/` directory. Add the directory that the system prompt of this session names, if
+   it is in another place. Skip a directory that holds no memory file.
 2. List the directories with the count of memory files and the line count of `MEMORY.md`. Put
    the largest directory first.
 3. Do steps 1 to 4 for each directory, in the order of the list.
@@ -98,6 +99,10 @@ another project, find the repository first:
   path does not exist, for example a removed worktree, try the next transcript.
 - If you find no path that exists, skip each check that needs the repository.
   Put each memory that depends on such a check in the class Ask.
+
+One directory can hold the memories of several projects, for example if the user set
+`autoMemoryDirectory`. If you cannot tell that a memory belongs to the repository, a check that
+fails there is not evidence: put the memory in the class Ask.
 
 Check each claim that you can check. Collect the evidence, because the user sees it in step 5
 and in the report.
