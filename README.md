@@ -305,7 +305,7 @@ Codex follows the rules of the project with no copy of them for Codex.
 To run the review in a terminal, with no Claude session:
 
 ```sh
-~/.dotfiles-claude/scripts/codex-review.sh [--skill cr [--fix]] [--base <ref>] [--effort <level>] [<dir>]
+~/.dotfiles-claude/scripts/codex-review.sh [--skill cr [--fix]] [--base <ref> | --diff <ref>] [--head <ref>] [--commits-only] [--effort <level>] [<dir>]
 ```
 
 The script prints a `watch:` line at the start: a `tail -f` command for the log, which fills

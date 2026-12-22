@@ -23,14 +23,28 @@ Arguments: `$ARGUMENTS`
      `codex-deep-reviewer` of the section "Reviews by Codex" of the role file in your
      instructions. If the cell is empty or absent, pass nothing: the Codex profile `review`
      gives the value.
-   - The rest is the scope. If the scope names a count of commits ("the last 3 commits"), pass
-     `--base HEAD~3`. If it names a ref or a commit, pass `--base <ref>`. Pass any other scope
-     text with `--scope '<text>'`. With no scope, pass neither option.
+   - The rest is the scope. Pass the whole scope text with `--scope '<text>'`, and add the options
+     of the first line that fits. With no scope, pass none of these options.
+     - A diff (`git diff <sha> HEAD`, for example in round 2): `--diff <sha>`.
+     - A count of commits ("the last 3 commits"): `--base HEAD~3 --commits-only`.
+       `HEAD~3` counts a merge as one commit.
+     - One commit ("review commit <sha>"): `--base <sha>~1 --head <sha>`. This also works for the
+       first commit of the repository.
+     - A base ("against main", "since <ref>"): `--base <ref>`.
+     - Other text: no more options.
+
+     `--diff` and `--head` leave the uncommitted changes out, as `--commits-only` does. If the text
+     asks for these changes too, change the options:
+     - A count of commits: leave out `--commits-only`.
+     - A diff whose `<sha>` is an ancestor of `HEAD`: `--base <sha>` in place of `--diff <sha>`.
+     - One commit that is `HEAD`: leave out `--head`.
+     - Any other diff or commit: stop. Tell the user that one review cannot cover both, and that
+       two reviews can.
 3. Run the script in the background, with the Bash tool, `run_in_background: true`, and a
    timeout of 3600000:
 
    ```
-   ${CLAUDE_SKILL_DIR}/../../scripts/codex-review.sh [--model <m>] [--effort <e>] [--base <ref>] [--scope '<text>'] <absolute path of the working directory>
+   ${CLAUDE_SKILL_DIR}/../../scripts/codex-review.sh [--model <m>] [--effort <e>] [--base <ref> | --diff <ref>] [--head <ref>] [--commits-only] [--scope '<text>'] <absolute path of the working directory>
    ```
 
    An `xhigh` review takes 5 to 30 minutes. Until the script exits, do not edit a file and do

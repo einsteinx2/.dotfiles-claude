@@ -29,16 +29,28 @@ Arguments: `$ARGUMENTS`
    - With no `--model` or no `--effort`, take the missing value from the row `codex-reviewer`
      of the section "Reviews by Codex" of the role file in your instructions. If the cell is
      empty or absent, pass nothing: the Codex profile `review` gives the value.
-   - The rest is the scope. If the scope names a count of commits ("the last 3 commits"), pass
-     `--base HEAD~3`. If it names a ref or a commit, pass `--base <ref>`. If it names a diff
-     (`git diff <sha> HEAD`, for example in round 2), pass `--base <sha>` and also the whole text
-     with `--scope`: after a fold, the base alone covers more than the diff. Pass any other scope
-     text with `--scope '<text>'`. With no scope, pass neither option.
+   - The rest is the scope. Pass the whole scope text with `--scope '<text>'`, and add the options
+     of the first line that fits. With no scope, pass none of these options.
+     - A diff (`git diff <sha> HEAD`, for example in round 2): `--diff <sha>`.
+     - A count of commits ("the last 3 commits"): `--base HEAD~3 --commits-only`.
+       `HEAD~3` counts a merge as one commit.
+     - One commit ("review commit <sha>"): `--base <sha>~1 --head <sha>`. This also works for the
+       first commit of the repository.
+     - A base ("against main", "since <ref>"): `--base <ref>`.
+     - Other text: no more options.
+
+     `--diff` and `--head` leave the uncommitted changes out, as `--commits-only` does. If the text
+     asks for these changes too, change the options:
+     - A count of commits: leave out `--commits-only`.
+     - A diff whose `<sha>` is an ancestor of `HEAD`: `--base <sha>` in place of `--diff <sha>`.
+     - One commit that is `HEAD`: leave out `--head`.
+     - Any other diff or commit: stop. Tell the user that one review cannot cover both, and that
+       two reviews can.
 3. Run the script in the background, with the Bash tool, `run_in_background: true`, and a
    timeout of 3600000:
 
    ```
-   ${CLAUDE_SKILL_DIR}/../../scripts/codex-review.sh --skill cr [--fix] [--model <m>] [--effort <e>] [--base <ref>] [--scope '<text>'] <absolute path of the working directory>
+   ${CLAUDE_SKILL_DIR}/../../scripts/codex-review.sh --skill cr [--fix] [--model <m>] [--effort <e>] [--base <ref> | --diff <ref>] [--head <ref>] [--commits-only] [--scope '<text>'] <absolute path of the working directory>
    ```
 
    Until the script exits, do not edit a file and do not run a git command that writes in this
@@ -76,7 +88,8 @@ Arguments: `$ARGUMENTS`
     - Call the Agent tool once with `subagent_type: cr-codex-fixer`. Pass `model` and `effort`
       only if the step above gave a value. Never use `subagent_type: "fork"`. The prompt holds
       the absolute path of the report file, the absolute path of the current working directory,
-      and the scope: the `--base` ref and the scope text, if any.
+      and the scope: the scope text and the options `--base`, `--diff`, `--head`, and
+      `--commits-only` that you passed, if any.
     - If the agent type `cr-codex-fixer` is not available, use `general-purpose`. Start the
       prompt with: "Read `${CLAUDE_SKILL_DIR}/../../agents/cr-codex-fixer.md` and follow it."
     - Wait for the report of the agent. Until it reports, do not edit a file and do not run a

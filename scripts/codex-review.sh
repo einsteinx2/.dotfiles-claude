@@ -2,7 +2,8 @@
 # Run a Codex review of a git branch, with a Codex skill of this repo, and write its report.
 #
 # Usage: codex-review.sh [--skill cr-deep|cr] [--fix] [--model <model>] [--effort <level>]
-#                        [--base <ref>] [--scope <text>] [<dir>]
+#                        [--base <ref> | --diff <ref>] [--head <ref>] [--commits-only]
+#                        [--scope <text>] [<dir>]
 #
 # Codex runs its own skill (codex/skills/<skill> of this repo), which must be linked into
 # ~/.agents/skills or $CODEX_HOME/skills. The skill cr-deep (the default) gives a report file
@@ -14,6 +15,11 @@
 # The review covers <base>..HEAD and the uncommitted changes. The default base is the base of the
 # open pull request of the branch (if gh finds one), else the default branch of origin, else
 # origin/main, origin/master, main, or master.
+# A base such as HEAD~3 in a history of 3 commits covers the whole history.
+# --commits-only leaves the uncommitted changes out of the review, for a scope that names commits.
+# --head <ref> ends the review at an older commit in place of HEAD. It implies --commits-only.
+# --diff <ref> reviews `git diff <ref> HEAD`, also if <ref> is no ancestor of HEAD, for example
+# after an amend. It implies --commits-only.
 # The Codex profile `review` ($CODEX_HOME/review.config.toml) sets the default effort.
 # The sandbox is read-only. The environment variable CR_DEEP_CODEX_SANDBOX sets another mode of
 # `codex --sandbox`, for example on a VM.
@@ -24,8 +30,8 @@
 # branch, or changed the working tree. With --fix, Codex commits on the branch: the warning comes
 # only if the branch changed or HEAD is detached, for example after a failed rebase.
 # Exit 1: Codex failed or wrote no valid report. The log file holds the transcript.
-# Exit 2: bad arguments, no codex, no Codex skill, no git repository, no base, or a pull request
-# base that is not fetched.
+# Exit 2: bad arguments, no codex, no Codex skill, no git repository, no base, a pull request
+# base that is not fetched, or staged changes in a --fix run that leaves them out of the review.
 
 # The backticks in the printf formats are Markdown, not command substitution.
 # shellcheck disable=SC2016
@@ -42,6 +48,9 @@ fix=""
 model=""
 effort=""
 base_ref=""
+diff_ref=""
+head_ref=HEAD
+commits_only=""
 scope=""
 dir="."
 
@@ -51,7 +60,11 @@ while [[ $# -gt 0 ]]; do
       fix=1
       shift
       ;;
-    --skill | --model | --effort | --base | --scope)
+    --commits-only)
+      commits_only=1
+      shift
+      ;;
+    --skill | --model | --effort | --base | --diff | --head | --scope)
       if [[ $# -lt 2 || -z $2 ]]; then
         echo "$1 needs a value" >&2
         exit 2
@@ -61,6 +74,14 @@ while [[ $# -gt 0 ]]; do
         --model) model=$2 ;;
         --effort) effort=$2 ;;
         --base) base_ref=$2 ;;
+        --diff)
+          diff_ref=$2
+          commits_only=1
+          ;;
+        --head)
+          head_ref=$2
+          commits_only=1
+          ;;
         --scope) scope=$2 ;;
       esac
       shift 2
@@ -88,6 +109,13 @@ case $skill in
     exit 2
     ;;
 esac
+if [[ -n $diff_ref ]]; then
+  if [[ -n $base_ref ]]; then
+    echo "use --base or --diff, not both" >&2
+    exit 2
+  fi
+  base_ref=$diff_ref
+fi
 sandbox=${CR_DEEP_CODEX_SANDBOX:-read-only}
 if [[ -n $fix && $skill != cr ]]; then
   echo "--fix works only with --skill cr: /cr-apply applies a cr-deep report" >&2
@@ -120,7 +148,29 @@ if ! git -C "$root" rev-parse --verify --quiet HEAD >/dev/null; then
   exit 2
 fi
 branch=$(git -C "$root" rev-parse --abbrev-ref HEAD)
+checkout_sha=$(git -C "$root" rev-parse HEAD)
+if ! head_sha=$(git -C "$root" rev-parse --verify --quiet "$head_ref^{commit}"); then
+  echo "not a commit: $head_ref" >&2
+  exit 2
+fi
+# The option overrides a diff.ignoreSubmodules in the git config, which hides a staged submodule.
+if [[ -n $fix && -n $commits_only ]] && ! git -C "$root" diff --cached --quiet --ignore-submodules=none; then
+  echo "the staged changes are not in the scope, and a commit of --fix can take them: commit or unstage them first" >&2
+  exit 2
+fi
 
+# True for the parent of a root commit, for example HEAD~3 in a history of 3 commits. In a shallow
+# clone, the history only seems to end there.
+is_before_root() { # ref
+  local sha
+  [[ $1 =~ ^(.+)~([0-9]+)$ ]] || return 1
+  [[ $(git -C "$root" rev-parse --is-shallow-repository) == false ]] || return 1
+  # rev-list also takes a range or an option such as --all. rev-parse --verify takes one commit only.
+  sha=$(git -C "$root" rev-parse --verify --quiet "${BASH_REMATCH[1]}^{commit}" 2>/dev/null) || return 1
+  [[ $(git -C "$root" rev-list --count --first-parent "$sha") == "${BASH_REMATCH[2]}" ]]
+}
+
+before_root=""
 if [[ -z $base_ref ]]; then
   # The upstream of the branch is no base: after a push, the branch has no commits ahead of it.
   pr_base=""
@@ -151,17 +201,40 @@ if [[ -z $base_ref ]]; then
     base_ref=$(git -C "$root" rev-parse --abbrev-ref origin/HEAD)
   fi
 elif ! git -C "$root" rev-parse --verify --quiet "$base_ref^{commit}" >/dev/null; then
-  echo "not a commit: $base_ref" >&2
-  exit 2
+  if ! is_before_root "$base_ref"; then
+    echo "not a commit: $base_ref" >&2
+    exit 2
+  fi
+  before_root=1
 fi
-if ! base_sha=$(git -C "$root" merge-base HEAD "$base_ref"); then
-  echo "HEAD and $base_ref have no common commit: pass another --base" >&2
+if [[ -n $before_root ]]; then
+  # The empty tree: a diff against it holds each file of the root commit.
+  base_sha=$(git -C "$root" hash-object -t tree /dev/null)
+  range=$head_sha
+elif [[ -n $diff_ref ]]; then
+  # No merge base: an amend of the root commit leaves no common commit.
+  base_sha=$(git -C "$root" rev-parse "$diff_ref^{commit}")
+  range=$base_sha..$head_sha
+elif base_sha=$(git -C "$root" merge-base "$head_sha" "$base_ref"); then
+  range=$base_sha..$head_sha
+else
+  echo "$head_ref and $base_ref have no common commit: pass another --base" >&2
   exit 2
 fi
 
-commits=$(git -C "$root" log --format='%h %s' "$base_sha..HEAD")
-changes=$(git -C "$root" status --porcelain -- . ':(exclude)code-review-*.md')
-if [[ -z $commits && -z $changes ]]; then
+commits=$(git -C "$root" log --format='%h %s' "$range")
+# The option overrides a status.showUntrackedFiles=no in the git config.
+changes=$(git -C "$root" status --porcelain --untracked-files=normal -- . ':(exclude)code-review-*.md')
+if [[ -n $diff_ref ]]; then
+  # The branch can have no commit of its own and still differ, for example after a removed commit.
+  if git -C "$root" diff --quiet --ignore-submodules=none "$base_sha" "$head_sha"; then
+    echo "nothing to review: no difference between $diff_ref and $head_ref"
+    exit 0
+  fi
+elif [[ -z $commits && -n $commits_only ]]; then
+  echo "nothing to review: no commits in $base_ref..$head_ref"
+  exit 0
+elif [[ -z $commits && -z $changes ]]; then
   echo "nothing to review: no commits in $base_ref..HEAD and no uncommitted changes"
   exit 0
 fi
@@ -196,15 +269,33 @@ trap 'rm -f "$prompt" ${tmp_report:+"$tmp_report"}; if [[ -n $codex_pid ]]; then
   printf -- '- Repository root: `%s`\n' "$root"
   printf -- '- Branch: `%s`\n' "$branch"
   printf -- '- Base: `%s` (`%s`)\n' "$base_ref" "$base_sha"
+  if [[ -n $diff_ref ]]; then
+    printf -- '- Diff to review: `git diff %s %s`. Review only this diff. The commits below can hold more.\n' "$base_sha" "$head_sha"
+  fi
   if [[ -n $commits ]]; then
-    printf -- '- Commits to review (`%s..HEAD`):\n' "${base_sha:0:12}"
+    printf -- '- Commits to review (`git log %s`):\n' "$range"
     while IFS= read -r line; do
       printf -- '  - `%s` %s\n' "${line%% *}" "${line#* }"
     done <<<"$commits"
   else
     printf -- '- Commits to review: none\n'
   fi
-  if [[ -n $changes ]]; then
+  if [[ $head_sha != "$checkout_sha" ]]; then
+    printf -- '- The review ends at `%s`, not at `HEAD`. If `HEAD` no longer has the problem of a finding, say so in the finding.\n' "$head_sha"
+  fi
+  if [[ -n $commits_only ]]; then
+    printf -- '- Uncommitted changes are not part of this review. Report no finding about them.\n'
+    if [[ -n $changes || $head_sha != "$checkout_sha" ]]; then
+      # The files of the checkout can differ from the reviewed commit.
+      printf -- '- Read the reviewed version of a file with `git show %s:<path>`, not from the checkout. For a file that the reviewed changes delete or rename, read the old version with `git show %s:<path>`. A path that neither commit holds is not part of the review. For a staged rename, use the old path.\n' "$head_sha" "$base_sha"
+    fi
+    if [[ -n $changes ]]; then
+      printf -- '- Changes in the checkout to leave out (`git status --porcelain`):\n'
+      while IFS= read -r line; do
+        printf -- '  - `%s`\n' "$line"
+      done <<<"$changes"
+    fi
+  elif [[ -n $changes ]]; then
     printf -- '- Uncommitted changes (`git status --porcelain`):\n'
     while IFS= read -r line; do
       printf -- '  - `%s`\n' "$line"

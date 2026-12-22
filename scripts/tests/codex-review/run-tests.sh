@@ -159,6 +159,106 @@ out=$(FAKE_TOUCH=u.txt "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
 grep -q '^warning:' <<<"$out"; check "warning on a changed untracked file" $?
 rm -f "$repo/u.txt"
 
+# A scope that names commits leaves the unrelated work in the checkout out of the review.
+echo local >>"$repo/a.txt"
+echo local >"$repo/u.txt"
+head_sha=$(git -C "$repo" rev-parse HEAD)
+for skill in cr-deep cr; do
+  out=$("$script" --skill "$skill" --base HEAD~1 "$repo" 2>&1); rc=$?
+  [[ $rc == 0 ]] && grep -qF -- '- Uncommitted changes (`git status' "$TMPDIR/last-prompt" && ! grep -q 'not part of this review' "$TMPDIR/last-prompt"; check "$skill: uncommitted changes are in the scope by default" $?
+  out=$("$script" --skill "$skill" --base HEAD~1 --commits-only --scope "only the last commit" "$repo" 2>&1); rc=$?
+  [[ $rc == 0 ]] && ! grep -qF -- '- Uncommitted changes (' "$TMPDIR/last-prompt" && grep -qF 'not part of this review' "$TMPDIR/last-prompt" &&
+    grep -qF '`?? u.txt`' "$TMPDIR/last-prompt" && grep -qF 'from the user: only the last commit' "$TMPDIR/last-prompt"; check "$skill: --commits-only leaves out the uncommitted changes" $?
+  grep -qF '` M a.txt`' "$TMPDIR/last-prompt" && grep -qF "git show $head_sha:<path>" "$TMPDIR/last-prompt" &&
+    grep -qF 'A path that neither commit holds is not part of the review' "$TMPDIR/last-prompt"; check "$skill: the prompt covers changed files and new files" $?
+done
+out=$("$script" --base HEAD --commits-only "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -q '^nothing to review: no commits in HEAD..HEAD$' <<<"$out"; check "--commits-only with no commits is nothing to review" $?
+git -C "$repo" checkout -q -- a.txt
+
+# The git config can hide an untracked file from `git status`.
+git -C "$repo" config status.showUntrackedFiles no
+out=$("$script" --base HEAD "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -qF '`?? u.txt`' "$TMPDIR/last-prompt"; check "status.showUntrackedFiles=no hides no untracked file" $?
+git -C "$repo" config --unset status.showUntrackedFiles
+
+# A commit of --fix must not take staged work that is not in the scope.
+git -C "$repo" add u.txt
+out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access FAKE_COMMIT=1 "$script" --skill cr --fix --base HEAD~1 --commits-only "$repo" 2>&1); rc=$?
+[[ $rc == 2 && $(git -C "$repo" rev-parse HEAD) == "$head_sha" && $(git -C "$repo" diff --cached --name-only) == u.txt ]] &&
+  grep -q '^the staged changes are not in the scope' <<<"$out"; check "--fix --commits-only with staged changes exits 2" $?
+git -C "$repo" rm -q -f u.txt
+# The git config can hide a staged submodule from `git diff`.
+git -C "$repo" config diff.ignoreSubmodules all
+git -C "$repo" update-index --add --cacheinfo "160000,$head_sha,sub"
+out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access FAKE_COMMIT=1 "$script" --skill cr --fix --base HEAD~1 --commits-only "$repo" 2>&1); rc=$?
+[[ $rc == 2 && $(git -C "$repo" rev-parse HEAD) == "$head_sha" && -n $(git -C "$repo" ls-files sub) ]] &&
+  grep -q '^the staged changes are not in the scope' <<<"$out"; check "--fix --commits-only with a hidden staged submodule exits 2" $?
+git -C "$repo" -c user.name=t -c user.email=t@t commit -q -m sub
+out=$("$script" --diff HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && ! grep -q '^nothing to review' <<<"$out"; check "--diff with only a hidden submodule change" $?
+git -C "$repo" reset -q --hard "$head_sha"
+git -C "$repo" config --unset diff.ignoreSubmodules
+out=$("$script" --base HEAD~1 --commits-only "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -qF 'not part of this review' "$TMPDIR/last-prompt" && ! grep -qF 'git show' "$TMPDIR/last-prompt"; check "--commits-only in a clean checkout" $?
+
+# The history has 2 commits, so HEAD~2 is the parent of the first one.
+out=$("$script" --base HEAD~2 --commits-only "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -q '` one$' "$TMPDIR/last-prompt" && grep -q '` two$' "$TMPDIR/last-prompt"; check "a count of all commits includes the first one" $?
+first_sha=$(git -C "$repo" rev-parse HEAD~1)
+out=$("$script" --base "$first_sha~1" --head "$first_sha" "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -q '` one$' "$TMPDIR/last-prompt" && ! grep -q '` two$' "$TMPDIR/last-prompt"; check "a review of the first commit" $?
+out=$("$script" --base HEAD~3 --commits-only "$repo" 2>&1); rc=$?
+[[ $rc == 2 ]] && grep -q '^not a commit: HEAD~3$' <<<"$out"; check "a count above the history exits 2" $?
+for ref in 'HEAD^!~1' 'HEAD~1..HEAD~1' '--all~2' 'HEAD^{tree}~0'; do
+  out=$("$script" --base "$ref" --commits-only "$repo" 2>&1); rc=$?
+  [[ $rc == 2 ]] && grep -qxF "not a commit: $ref" <<<"$out"; check "the base $ref exits 2" $?
+done
+
+# --head: a later commit and the checkout hold other versions of a.txt.
+echo three >>"$repo/a.txt"
+git -C "$repo" -c user.name=t -c user.email=t@t commit -q -am three
+later_sha=$(git -C "$repo" rev-parse HEAD)
+echo local >>"$repo/a.txt"
+out=$("$script" --base "$head_sha~1" --head "$head_sha" "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -q '` two$' "$TMPDIR/last-prompt" && ! grep -q '` three$' "$TMPDIR/last-prompt" &&
+  grep -qF "git show $head_sha:<path>" "$TMPDIR/last-prompt" && grep -qF "ends at \`$head_sha\`" "$TMPDIR/last-prompt"; check "--head reviews an older commit" $?
+out=$("$script" --base HEAD~1 --head no-such-ref "$repo" 2>&1); rc=$?
+[[ $rc == 2 ]] && grep -q '^not a commit: no-such-ref$' <<<"$out"; check "bad head exits 2" $?
+git -C "$repo" reset -q --hard "$head_sha"
+
+# --diff: the branch lost a commit, so it has no commit after the merge base.
+out=$("$script" --diff "$later_sha" "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -qF "git diff $later_sha $head_sha" "$TMPDIR/last-prompt"; check "--diff reviews a branch that lost a commit" $?
+out=$("$script" --diff HEAD "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -q '^nothing to review: no difference between HEAD and HEAD$' <<<"$out"; check "--diff with no difference is nothing to review" $?
+out=$("$script" --diff HEAD~1 --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 2 ]] && grep -q 'not both' <<<"$out"; check "--diff with --base exits 2" $?
+
+# The reviewed changes delete a file. The prompt must not put it out of the scope.
+git -C "$repo" switch -q -c deleted
+git -C "$repo" rm -q a.txt
+git -C "$repo" -c user.name=t -c user.email=t@t commit -q -m "delete a"
+echo local >"$repo/u.txt"
+out=$("$script" --base HEAD~1 --commits-only "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -qF "delete or rename, read the old version with \`git show $head_sha:<path>\`" "$TMPDIR/last-prompt"; check "the prompt covers a deleted file" $?
+rm -f "$repo/u.txt"
+
+# An amend of the first commit leaves no common commit.
+git -C "$repo" switch -q --orphan new-root
+git -C "$repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m root
+old_root=$(git -C "$repo" rev-parse HEAD)
+echo one >"$repo/a.txt"
+git -C "$repo" add a.txt
+git -C "$repo" -c user.name=t -c user.email=t@t commit -q --amend -m "root fixed"
+out=$("$script" --diff "$old_root" "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -qF "git diff $old_root $(git -C "$repo" rev-parse HEAD)" "$TMPDIR/last-prompt" &&
+  grep -q '` root fixed$' "$TMPDIR/last-prompt"; check "--diff with an amended first commit" $?
+out=$("$script" --base "$old_root" "$repo" 2>&1); rc=$?
+[[ $rc == 2 ]] && grep -q 'have no common commit' <<<"$out"; check "--base with no common commit exits 2" $?
+git -C "$repo" switch -q main
+git -C "$repo" branch -q -D deleted new-root
+
 out=$(FAKE_SWITCH=1 "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
 grep -q '^warning: Codex changed the checkout (HEAD moved' <<<"$out"; check "warning on a branch switch" $?
 git -C "$repo" checkout -q main
@@ -211,12 +311,16 @@ out=$(FAKE_PR_BASE="batch" "$script" "$repo" 2>&1); rc=$?
 grep -qF -- '- Base: `origin/batch`' "$TMPDIR/last-prompt" && ! grep -q 'three$' "$TMPDIR/last-prompt"; check "the base of the pull request wins" $?
 out=$(FAKE_PR_BASE="not-fetched" "$script" "$repo" 2>&1); rc=$?
 [[ $rc == 2 ]] && grep -q 'base not-fetched is not fetched' <<<"$out"; check "a pull request base that is not fetched exits 2" $?
-# Round 2 passes the commit before the fixes as the base. An amend can have rewritten it.
+# Round 2 passes the commit before the fixes to --diff. An amend can have rewritten it.
 before_fixes=$(git -C "$repo" rev-parse HEAD)
-git -C "$repo" -c user.name=t -c user.email=t@t commit -q --amend --allow-empty -m "four fixed"
-out=$(FAKE_PR_BASE="not-fetched" "$script" --skill cr --base "$before_fixes" --scope "Round 2: git diff $before_fixes HEAD" "$repo" 2>&1); rc=$?
-[[ $rc == 0 ]] && grep -q 'four fixed$' "$TMPDIR/last-prompt" && ! grep -q 'three$' "$TMPDIR/last-prompt" &&
-  grep -qF "from the user: Round 2: git diff $before_fixes HEAD" "$TMPDIR/last-prompt"; check "a base that an amend rewrote covers the new commit" $?
+echo fixed >>"$repo/a.txt"
+git -C "$repo" -c user.name=t -c user.email=t@t commit -q --amend -a -m "four fixed"
+echo local >>"$repo/a.txt"
+out=$(FAKE_PR_BASE="not-fetched" "$script" --skill cr --diff "$before_fixes" --scope "Round 2: git diff $before_fixes HEAD" "$repo" 2>&1); rc=$?
+git -C "$repo" checkout -q -- a.txt
+[[ $rc == 0 ]] && grep -qF "Diff to review: \`git diff $before_fixes $(git -C "$repo" rev-parse HEAD)\`" "$TMPDIR/last-prompt" &&
+  grep -qF 'not part of this review' "$TMPDIR/last-prompt" && grep -q 'four fixed$' "$TMPDIR/last-prompt" && ! grep -q 'three$' "$TMPDIR/last-prompt" &&
+  grep -qF "from the user: Round 2: git diff $before_fixes HEAD" "$TMPDIR/last-prompt"; check "--diff with a commit that an amend rewrote" $?
 git -C "$repo" switch -q --detach topic
 out=$("$script" "$repo" 2>&1); rc=$?
 [[ $rc == 0 ]] && grep -qF -- '- Base: `origin/main`' "$TMPDIR/last-prompt"; check "default base with a detached HEAD" $?
