@@ -48,6 +48,8 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 | `/cr-deep` | Reviews the current branch with several parallel agents and writes a report file. Prints the counts by severity and a short overview of the important findings. `--model` and `--effort` set the model and the effort of the review agents. |
 | `/cr-codex` | Starts a review of the current branch by the Codex CLI, in one pass, as `/cr` does. Then a Claude agent checks each finding and fixes the valid ones. With `--fix`, Codex does the fixes instead, if you give Codex full access. `--model` and `--effort` set the Codex model and its reasoning effort. See [Reviews by Codex](#reviews-by-codex). |
 | `/cr-deep-codex` | Starts a review of the current branch by the Codex CLI, a model of another family. Codex writes a report file in the format of `/cr-deep`. `--model` and `--effort` set the Codex model and its reasoning effort. See [Reviews by Codex](#reviews-by-codex). |
+| `/cr-fw` | Runs one read-only Fireworks pass per selected model, e.g. `/cr-fw --models deepseek,glm,minimax`. |
+| `/cr-deep-fw` | Runs three independent specialists and a synthesis per model, e.g. `/cr-deep-fw glm`. Each report works with `/cr-apply <path>`. |
 | `/cr-apply` | Applies the findings of a `/cr-deep` or `/cr-deep-codex` report with up to 6 parallel fix agents. `--parallel` sets the number of agents. `--model` and `--effort` set the model and the effort of the fix agents. |
 | `/pr-comments` | Addresses the open review comments on a pull request. It fixes the valid comments, pushes the fixes, replies to each comment, and resolves each thread. It is the only skill that pushes, and only to the pull request that you start it on. |
 | `/ff-merge` | Rebases a topic worktree branch onto its feature branch, then fast-forwards the feature branch. |
@@ -451,3 +453,9 @@ be an absolute path.
 ## License
 
 This repo is in the public domain. See `LICENSE`.
+
+## Fireworks reviews
+
+With both dotfiles repos cloned in your home directory, run `~/.dotfiles/scripts/fireworks install`.
+See `~/.dotfiles/fireworks/README.md` for Keychain setup and the local mock test. The two skills
+run only by explicit invocation. Neither changes the default Claude or Codex workflow.
