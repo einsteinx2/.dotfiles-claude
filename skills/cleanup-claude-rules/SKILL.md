@@ -125,9 +125,12 @@ defects:
 - A file that is near that limit (more than 30,000 characters), so that the next additions exceed it.
 - A rules file with a frontmatter key that is not `paths`, for example `globs`.
 - A `paths` pattern without quotes. YAML fails on a pattern that starts with `*` or `{`.
-- A `paths` pattern that matches no file. Check each pattern with
-  `git ls-files --cached --others -- ':(glob)<pattern>'`. Git does not expand braces, so check
-  each alternative of a pattern such as `*.{ts,tsx}` as its own pattern.
+- A `paths` pattern of a project rule that matches no file. Check each pattern with
+  `git ls-files --cached --others -- ':(glob)<pattern>'` in the directory that holds the `.claude/`
+  directory of the rule, and translate it first:
+  - Put `**/` before a pattern that has no slash, because Claude Code matches it at each depth.
+  - Remove a slash at the start.
+  - Check each alternative of a pattern such as `*.{ts,tsx}` as its own pattern.
 - A `paths` pattern that matches almost every file, for example `**/*`. The rule then loads in
   almost every session.
 - A `CLAUDE.md` file of more than 200 lines, or a file that exceeds a limit of the project.
@@ -264,7 +267,8 @@ for:
 
 ### Step 6: Check the result
 
-- The frontmatter of each rules file parses, and each `paths` pattern matches a file.
+- The frontmatter of each rules file parses, and each `paths` pattern of a project rule
+  matches a file.
 - No file that loads on demand has more than 40,000 characters (`wc -m`), or the report puts that file
   first.
 - No `CLAUDE.md` file has more than 200 lines, or the report says why one does.
