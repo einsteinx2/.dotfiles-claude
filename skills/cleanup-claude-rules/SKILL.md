@@ -1,6 +1,6 @@
 ---
 name: cleanup-claude-rules
-description: Review and clean up the CLAUDE.md files, the AGENTS.md files, and the rules files of the current repo, or the personal ones with --global. Verifies each fact against the repository, removes stale and unnecessary text, finds duplicates and contradictions, moves path-specific detail into path-scoped rules, and splits a file that Claude Code cuts, so that each session loads less text and no session misses a rule. Also reports the skills and agents that are over a limit. Claude does the mechanical work and asks the user to confirm judgement calls.
+description: Review and clean up the CLAUDE.md files, the AGENTS.md files, and the rules files of the current repo, or the personal ones with --global. Verifies each fact against the repository, removes stale and unnecessary text, finds duplicates and contradictions, moves path-specific detail into path-scoped rules, splits a file that Claude Code cuts, and proposes plain wording for rules that push an older model, so that each session loads less text and no session misses a rule. Also reports the skills and agents that are over a limit. Claude does the mechanical work and asks the user to confirm judgement calls.
 disable-model-invocation: true
 argument-hint: "[rules-dir] [--global] [--dry-run]"
 allowed-tools: Read, Grep, Glob, Edit(**/CLAUDE.md), Edit(**/CLAUDE.local.md), Edit(**/AGENTS.md), Edit(**/.claude/rules/**), Edit(~/.claude/CLAUDE.md), Edit(~/.claude/rules/**), Bash(wc:*), Bash(git status:*), Bash(git diff:*), Bash(git ls-files:*), Bash(git check-ignore:*)
@@ -33,45 +33,11 @@ Arguments: `$ARGUMENTS`
 - If the arguments include `--dry-run`, do steps 2 to 4, show the full proposal, and change no
   file.
 
-### How Claude Code loads the instruction files
-
-These facts drive each decision of the cleanup. They agree with the Claude Code documentation
-of December 2026 (`https://code.claude.com/docs/en/memory`). If a fact here decides a large
-change and you doubt it, read that page first.
-
-- **Loaded at launch:**
-  - `~/.claude/CLAUDE.md`.
-  - The `CLAUDE.md` and `CLAUDE.local.md` files of the working directory and of each directory
-    above it.
-  - Each file below `.claude/rules/` of those directories that has no `paths` frontmatter. The
-    personal rules in `~/.claude/rules/` load first, then the rules of the project.
-- **Loaded on demand:**
-  - The `CLAUDE.md`, the `CLAUDE.local.md`, and the `.claude/rules/` files of a subdirectory. They
-    load when Claude reads, writes, or edits a file in that subdirectory.
-  - A rules file with `paths` frontmatter. It loads when Claude reads, writes, or edits a file
-    that matches a pattern. A change with a shell command such as `sed -i` does not load it.
-- **The cut:** Claude Code loads only the start of a file that loads on demand and is over a limit.
-  It adds a note that tells Claude to read the rest. The limit is per file, in characters: 40,000
-  in a session with a context window of 200K, and 150,000 with 1M (200,000 on Opus 4.6 and
-  Sonnet 4.6). Use 40,000, because a session or an agent with 200K can load the file too.
-- A file that loads at launch is not cut, but Claude Code skips a `CLAUDE.md` of more than 4 MiB.
-  With a context window of 200K, `/status` shows a warning above 40,000 characters.
-- `AGENTS.md` loads by default only if the working directory and the directories above it have no
-  `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md`, or if a `CLAUDE.md` imports it. The
-  `AGENTS.md` of a subdirectory loads only if that subdirectory has none of them either. The
-  setting "Project instructions" of `/config` changes this.
-- `paths` is the only frontmatter field that Claude Code reads from a rules file. It ignores
-  each other field without an error. So a rule that has `globs` and no `paths` loads at launch, and
-  so does a rule whose frontmatter does not parse.
-- A project rules file behind a symlink to a target outside the working directory loads only after
-  the user approves external imports, and never if it has `paths`. Do not add `paths` to it.
-- An `@path` import loads together with the file that imports it. An import makes a long file
-  easier to read, but it does not decrease the text that loads. The cut applies to it too, as its
-  own file.
-- The documentation gives a target of under 200 lines for each `CLAUDE.md` file.
-
 ### Rules for the whole run
 
+- Before step 2, read `${CLAUDE_SKILL_DIR}/loading.md`. It says when each instruction file loads and
+  which files Claude Code cuts. These facts drive each decision of the cleanup.
+- After a compaction of the conversation, read this file, `loading.md`, and `wording.md` again.
 - If an instruction file of the project gives rules for the instruction files themselves, read
   it first and obey it. Examples are a size limit, a file shape, and text that is not permitted.
 - Use read-only commands to verify a fact. Do not push, check out a branch, or commit. Leave
@@ -138,6 +104,8 @@ defects:
 - A dense paragraph that holds a list of facts.
 - A rule that is too vague to verify, for example "keep the files in order".
 - Text that loads at launch and applies only to some files.
+- Wording that was necessary only for an older model. Read `${CLAUDE_SKILL_DIR}/wording.md` for the
+  signs and for the text that must stay as it is.
 
 **Skills and agents: report only.** No other cleanup covers them, and they have limits too. Look at
 each `.claude/skills/*/SKILL.md` and each `.md` file below `.claude/agents/` of the repo, also in
@@ -185,6 +153,7 @@ The unit is one rule or one fact, not one file.
 | Merge    | Two or more files state one fact.                                                |
 | Move     | Only some files or one procedure need a rule that loads at launch, or the file is over the limit of the cut. |
 | Shorten  | The rule uses more words than its facts need.                                    |
+| Reword   | The rule is correct, but its wording is for an older model, and no exception of `wording.md` covers it. |
 | Delete   | The rule is stale or not necessary.                                              |
 | Conflict | Two rules disagree.                                                              |
 | Ask      | You cannot decide from the evidence.                                             |
@@ -238,14 +207,15 @@ backup make them safe.
 - Each Merge of the same fact, with a pointer.
 - Each Move that keeps the text.
 - A change of a dense paragraph into headers and bullets that keeps each value.
-- Each Delete that has hard evidence. Record the evidence for the report.
+- Each other Delete that has hard evidence. Record the evidence for the report.
 
 **Tier 2: confirm as one batch.** Show one table: the file, the rule, the proposed action, and
 the evidence in one line. Use this tier for:
 
 - Each Delete that has no hard evidence, for example a rule that is not necessary.
 - Each Update, with the old value and the new value.
-- Each Shorten. Show the old text and the new text.
+- Each Shorten and each Reword. Show the old text and the new text.
+- Each Delete that `wording.md` proposes.
 - Each Merge that rewrites the text.
 
 Ask one question for the batch. The user approves all of it, or names the rows to exclude. Then
@@ -261,7 +231,7 @@ for:
 - Each Ask.
 - Each Merge or Move that takes a rule out of an `AGENTS.md`. Other tools read that file and not the
   rules files.
-- Each Delete, Shorten, or Move of a safety rule. A Move can make the rule load on
+- Each Delete, Shorten, Reword, or Move of a safety rule. A Move can make the rule load on
   demand, so a session that reads, writes, or edits no matching file does not see it.
 - Each proposal of a skill or a hook. If the user rejects it, keep the rule.
 
@@ -285,7 +255,7 @@ Give a short report:
 - Each file that was over the limit of the cut before the run, and if it still is.
 - The skills and agents that are over a limit or name something that does not exist.
 - The count of lines that load at launch, before and after.
-- The changes of each tier: repaired, merged, moved, shortened, updated, deleted.
+- The changes of each tier: repaired, merged, moved, shortened, reworded, updated, deleted.
 - Each rule that Tier 1 deleted, with its evidence in one line.
 - Each conflict and how the user resolved it.
 - The proposals for a skill or a hook that are open.
@@ -295,3 +265,6 @@ Give a short report:
 
 Tell the user how to confirm the result: start a new session and run `/context all`, then read
 the list "Memory files". `/memory` lists the instruction files too.
+
+If the user changed to a new model since the last cleanup, also name `/doctor prompt-audit`. It is a
+longer check of the wording that is part of Claude Code, and it only proposes changes.
