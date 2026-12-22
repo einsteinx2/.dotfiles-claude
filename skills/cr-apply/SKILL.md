@@ -18,11 +18,12 @@ single test files. You run the full build and the full tests on a batch of integ
 one batch at a time, while the agents continue. Thus the coding runs in parallel, and the full
 builds and test runs do not compete for the CPU and the disk.
 
-**After a compaction of the conversation, read `${CLAUDE_SKILL_DIR}/SKILL.md` again in full before
-the next step.** Claude Code keeps at most the first 5,000 tokens of a skill, and the batch check,
-the agent prompt, Phase 2, and the rules come after them. Then continue at the step that you were at.
-The agents and the checks in the background still run, so do not resume as Phase 0b says: that
-resets the slot of an agent at work.
+**After a compaction of the conversation, read this file (`${CLAUDE_SKILL_DIR}/SKILL.md`) again. From
+then on, before each step that uses a side file, read that file again if its text is not in your
+context.** This includes `integrate.md` for each integration, and `agent-prompt.md` for each agent that
+you start and for each fix or fold that you make: its item 4 is the commit placement. Then continue at
+the step that you were at. The agents and the checks in the background still run, so do not resume as
+Phase 0b of `plan.md` says: that resets the slot of an agent at work.
 
 Arguments: `$ARGUMENTS`
 
@@ -67,79 +68,10 @@ Arguments: `$ARGUMENTS`
   not print `0`. Each autosquash of this run would also move that commit, maybe into the wrong
   commit. Tell the user to fold or reword it first. `integrate-slices.sh` makes the same check.
 
-### Phase 0a: backup branch (once per report)
+### Phase 0: backup and slice plan
 
-Before any fix, create a backup of the current branch at the current HEAD:
-
-```
-git branch <branch>-backup-<YYYYMMDD-HHMM>
-```
-
-Work continues on the current branch. The backup branch is the untouched copy. Write the backup
-branch name and its SHA into the `## Fix plan` section (Phase 0b). If the report already names a
-backup branch, create no second one.
-
-Run each rebase of this run with `git -c rebase.updateRefs=false rebase`. With the setting
-`rebase.updateRefs` of the user, git moves each other branch that points into the rebased
-range, also the backup branch.
-
-### Phase 0b: slice plan (once per report)
-
-If the report already has a `## Fix plan` section with a `Files` column, skip this phase. Resume
-at Phase 1: set each `running(...)` slice back to `open`, because its agent stopped before its
-commits were integrated. If the `Backup branch:` line has no SHA, an earlier version of this
-skill wrote it. Take the SHA from the creation entry of the backup branch, the last line of
-`git reflog show --format=%H <backup-branch>`, and add it as `at <sha>`. If the branch has no
-reflog, add `at unknown`. Each slot that a `failed` slice names stays retired. If a slice is
-`integrated`, the baseline check of this run covers it: treat each failure of that check as a
-failure of a batch check, and fix it.
-
-If the report has a `## Fix plan` section without a `Files` column, an earlier version of this
-skill wrote it. Rename its heading to `## Fix plan (earlier run)`. Then build a new plan from the
-findings that have no `- **Status:**` line.
-
-Otherwise, read the report once and build the plan:
-
-1. Collect every finding. A finding starts with `### <ID>. <title>` and carries a
-   `- **Location:**` line.
-2. Read the "Cross-agent convergences" table (if present). Each row is one defect reported
-   under several IDs. Treat each row as one work item that closes all of its IDs.
-3. Group the findings by code area: app, directory, or component, for example the backend,
-   the web frontend, and the native app. Never group by severity. The group names the area in
-   the plan and in the summaries.
-4. Give each finding a file set: the files of its `- **Location:**` lines, and each file that
-   its fix can change. Such a file is a shared type, a shared helper, the callers of a changed
-   function signature, a lockfile, a migration, a generated file, or a test file that covers the
-   changed code. Use the text of the finding to find them. A path that ends with `/` stands for
-   each file under that directory. If you cannot tell which files a fix changes, use the
-   directory.
-5. Split each group into slices. One agent applies one slice. Apply these rules:
-   - Aim for 4 to 10 findings in a slice. Never put more than 15 findings in a slice.
-   - Put two findings in one slice if their file sets have a common file, unless the slice then
-     gets more than 15 findings.
-   - A convergence row stays in one slice.
-   - If many findings share one file, split them into slices of up to 15 findings. These slices
-     have a common file, so they run one after the other (Phase 1).
-   - If a group has small slices left, merge them into one slice of that group.
-   - One slice for a group is always correct. It is only slower.
-6. Give each slice its file set: the union of the file sets of its findings.
-7. Order the slices by their highest severity, the most severe first (Critical, then High).
-   Keep the slices of one group together within a severity.
-8. Insert a `## Fix plan` section directly after the metadata header of the report:
-
-```
-## Fix plan
-
-Backup branch: `<name>` at `<sha>`
-Merge base: `<sha>` (with `<base branch>`)
-Slots: none
-Excluded: none
-
-| # | Group | Findings | Files | Status |
-|---|---|---|---|---|
-| 1 | <area> | <ID, ID, ...> | `<path>`, `<dir>/` | open |
-| 2 | <area> | <ID, ID, ...> | `<path>` | open |
-```
+Read `${CLAUDE_SKILL_DIR}/plan.md` and follow it. It makes the backup branch, and it writes the
+`## Fix plan` section with the slices into the report, or resumes an earlier plan.
 
 Status values for a slice: `open`, `running(w<K>, <slice base sha>)`, `integrated`, `done`,
 `failed(w<K>, <reason>)`. `w<K>` names the slot of the slice. `integrated` means that the
@@ -203,7 +135,8 @@ A slice can start if all of these are true:
    - Take a free slot and reset it to the current HEAD of the branch. Record that SHA as the
      slice base.
    - Set the status of the slice to `running(w<K>, <slice base sha>)`.
-   - Call the Agent tool with `subagent_type: general-purpose` and `run_in_background: true`.
+   - Read `${CLAUDE_SKILL_DIR}/agent-prompt.md` if its text is not in your context (see "The agent
+     prompt"). Call the Agent tool with `subagent_type: general-purpose` and `run_in_background: true`.
      Pass the `model` and `effort` parameters only if a source in "Input" gave a value. Never
      use `subagent_type: "fork"`: a fork ignores the `model` and `effort` parameters.
 
@@ -225,87 +158,13 @@ check"). The other agents continue in their slots.
 
 #### Integrate a slice
 
-Run each command from the repo root of the session (the checkout of the branch). Other agents
-work in their own slots at the same time, and the integration does not touch the slots.
+Read `${CLAUDE_SKILL_DIR}/integrate.md` if its text is not in your context, and follow it. It handles
+the check output, runs `integrate-slices.sh`, folds what the script left, verifies the branch, and says
+when a slice fails and its slot is **retired**.
 
-1. Run `git -C <slot path> status --porcelain --untracked-files=normal`. The option overrides a
-   `status.showUntrackedFiles` setting of the user, so that git shows a new directory as one
-   line, as the agent saw it. Git does not show ignored files, such as installed dependencies.
-   Handle each line:
-   - A `??` line is check output if its path is a check-output path of the agent, or lies
-     under one. Check output comes from a light check that the project does not ignore. Check
-     the check-output path first. Add no pattern if it holds a character that git shows in
-     quotes (a space, a `"`, a control character, or a non-ASCII character), or a character
-     with a special meaning in a gitignore pattern: `*`, `?`, `[`, `\`, or a leading `!` or
-     `#`. Treat the `??` line as a file that the agent did not commit.
-   - Otherwise run `git -C <slot path> ls-files -- <check-output path>`. If it prints nothing,
-     add the check-output path as a pattern from the root, for example `/node_modules/`, to
-     `<main clone>/.git/info/exclude`, and add the pattern to the `Excluded:` line of the fix
-     plan. Each worktree reads this one exclude file, so the pattern covers each slot and the
-     next agents.
-   - If that `ls-files` command prints a line, the check-output path holds tracked files. Add no
-     pattern: it can hide a source file in each worktree. Treat the `??` line as a file that the
-     agent did not commit. Git shows a directory as one `??` line only if it holds no tracked
-     file, so run the command on the check-output path, not on the path of the `??` line.
-   - Each other line is a change or a new file that the agent did not commit. Set the slice to
-     `failed(w<K>, uncommitted changes)`, retire the slot, and go to step 5.
-
-   If you added a pattern, run the status command again and handle its lines the same way.
-2. Run `${CLAUDE_SKILL_DIR}/integrate-slices.sh <REWRITE_BASE> <slice base sha> cr-apply/<branch>/w<K>`.
-   The script is `integrate-slices.sh` in the directory of this skill (`${CLAUDE_SKILL_DIR}`).
-   It cherry-picks each commit of the slice in order and folds each `fixup!` commit at once.
-   If a fold conflicts, it keeps the fix as a normal commit on top of the branch. If the branch
-   already holds the change of a commit, it drops that commit. It prints one line for each
-   commit of the slice.
-
-   If the script succeeds, fold what it left on top. For each `on-top(fold conflict)` line,
-   fold that commit into its target by hand: `git -c rebase.updateRefs=false rebase -i
-   <REWRITE_BASE>` with a `fixup` line after the target, with each conflict resolved. Check each
-   plain `on-top` commit against the commit placement rule of the agents; if a commit of
-   `<REWRITE_BASE>..HEAD` fits it, fold it the same way. The script folds a fixup only if
-   exactly one commit of `<REWRITE_BASE>..HEAD` has its target subject. An
-   `on-top(ambiguous fold target)`, `on-top(unclear fold target)`, `on-top(dropped target)`, or
-   `on-top(fold conflict)` commit keeps its `Fixup-Target` trailer. Fold it by hand the same way
-   into the commit that the trailer names. An earlier fold can rewrite that commit: then use
-   the commit of `<REWRITE_BASE>..HEAD` with the same subject and author date. For a dropped
-   target, use the commit that holds its change. Without a clear target, use `git blame` of the
-   changed lines. Remove the trailer from each commit that stays on top. An
-   `on-top(pushed target)` commit names a target at or before `<REWRITE_BASE>`: it stays on top.
-   An `on-top(no fold target)` commit whose target is older than `<REWRITE_BASE>` stays on top.
-   Keep a commit on top only for the reasons of that rule, or if the resolution would change the
-   meaning of a later commit.
-3. If the script exits 1, a cherry-pick failed. The commits before the failed commit stay
-   integrated. Set the slice to `failed(w<K>, <reason>)`, retire the slot, and go to step 5.
-   If it exits 2, it changed nothing: the branch holds a `fixup!`, `amend!`, or `squash!`
-   commit after `<REWRITE_BASE>`. Fold that commit or turn it into a normal commit, then run the
-   script again.
-4. Verify the branch:
-   - `git status --porcelain` shows only untracked files.
-   - `git log --format=%s <REWRITE_BASE>..HEAD | grep -cE '^(fixup|amend|squash)!'` prints `0`.
-     A pushed `fixup!` commit before `<REWRITE_BASE>` stays as it is.
-   - Each finding ID of the slice has a `- **Status:**` line in the report. If a line is
-     missing, add it from the final message of the agent.
-
-   If the branch check fails, set the slice to `failed(w<K>, <reason>)`, retire the slot, start
-   no new slice, and let the running agents finish. Then stop and report: the next integration
-   needs a clean branch. Otherwise set the slice to `integrated`.
-5. Print a short summary of the slice for the user, not the final message of the agent: the
-   counts per status, one line for each fix that matters (a bug, a safety or money point, a
-   behavior change), and each problem that `integrate-slices.sh` reports. Put anything
-   particularly important on its own line: a safety invariant, a behavior change, a finding
-   left open, a defect outside the slice. Add each such defect to the report as a finding with
-   the status `skipped(outside the slice, group <group of the slice>)`, so that a resumed run still
-   has it for Phase 2. Keep the decisions of the agent for the final summary. If the user asks for
-   the full messages, print them verbatim.
-
-To **retire** a slot, keep its worktree and its branch as they are, and give it no other slice.
-The user can inspect the work in it. To keep N slots in use, create a new slot with the lowest
-free K when a slice needs one.
-
-A failed slice does not stop the run. The other slices continue. Each open slice with a common
-file stays `open`, and the final summary names it. In the report, change the status of each `fixed`
-finding of the failed slice to `failed(not integrated, w<K>)`, unless `integrate-slices.sh` printed
-a `folded`, `on-top`, or `dropped` line for each commit of the finding.
+Handle a failure as that file says. A failed slice does not stop the run, with one exception: if the
+check of the branch fails (step 4 of that file), start no new slice, let the running agents finish, and
+stop.
 
 #### Batch check
 
@@ -329,7 +188,7 @@ on a batch of integrated slices. Only one batch check runs at a time.
   `integrated`. A check is also due if one slice is `integrated` and no agent works.
 - **If the check passes,** set each `integrated` slice that it covered to `done`.
 - **If the check fails,** fix the failure yourself in the checkout of the session. Read only
-  the code of the failure. Use the commit placement of the agent rule block (item 4), with one
+  the code of the failure. Use the commit placement of `agent-prompt.md` (item 4), with one
   change: fold each fixup at once with `GIT_SEQUENCE_EDITOR=: git -c rebase.updateRefs=false
   rebase -i --autosquash <REWRITE_BASE>`. Run it only if the target is in
   `<REWRITE_BASE>..HEAD~1`: a fix of an older commit is a normal commit, also if a commit of the
@@ -358,162 +217,23 @@ Each agent prompt must carry:
 - the rewrite-base SHA (`REWRITE_BASE`),
 - the absolute path of the slot,
 - the block "Tool rules" of the rule `bash-tool.md` ("Subagents"), verbatim,
-- the rule block below, verbatim, with `<WORKTREE>` replaced by the absolute path of the slot.
+- the text of `${CLAUDE_SKILL_DIR}/agent-prompt.md`, verbatim, with `<WORKTREE>` replaced by the absolute
+  path of the slot. This text is the "agent rule block" of the other sections.
 
-```
-You apply a set of code-review findings. Do the whole set yourself in this one context.
+### Phase 2 and the final summary
 
-CRITICAL: do NOT call the Agent tool. Do not spawn any sub-agent, parallel agent, background
-agent, or finder. Do not use any multi-agent orchestration. One agent does this set: you.
-
-1. Validate first. For each finding ID, read the finding in the report, then read the cited
-   code in your worktree. Confirm the defect is real and still present. Decide one status:
-   `fixed`, `skipped(<reason>)`, or `n/a(<note>)`. Apply no fix for a finding that does not
-   hold. A convergence row is one fix that closes all of its IDs; give each ID the same status.
-   A product, design, or naming choice is not a reason to skip. If the finding has a
-   `- **Decision:**` line, apply that option. If the fix needs a choice that the report does not
-   make, choose the option you recommend and apply it. If no option is clearly best, or the
-   options differ in large scope, apply the smaller, safe option.
-2. Apply the fixes for the whole set. Fix sibling defects of the same shape inside the files of
-   the set. Add or change a test for a changed behavior, inside your file set.
-   Checks: other agents work on the same machine at the same time, and the orchestrator runs
-   the full build and the full tests after it integrates your commits. Thus run only light
-   checks that cover your changes:
-   - Permitted: the type check or the compile of the one package that you changed, a lint of
-     the files that you changed, and the single test files or test names that cover them.
-   - Not permitted: a full build, a build of an app bundle, a run of the full test suite, an
-     end-to-end or UI test, a Simulator, a dev server.
-   - Use the commands that the project documents, for example in its `CLAUDE.md`,
-     `package.json`, or `Makefile`. If a light check needs installed dependencies, run the
-     lockfile-only install command of the project in the worktree first, for example
-     `pnpm install --frozen-lockfile --prefer-offline` or `npm ci`. An earlier agent of this
-     worktree can have installed them already.
-   - If no light check exists for a change, read the types, the imports, and each caller of a
-     changed signature with care.
-   Report the result of every check that you ran.
-3. Worktree. Other agents apply other findings of this report at the same time, each in its own
-   git worktree. Your worktree is `<WORKTREE>`. Do every read of code, every edit, every check,
-   and every git command in `<WORKTREE>`: use absolute paths and `git -C`, not `cd`. Read each
-   file of the worktree with the Read tool before you edit it. The report file is
-   the one exception: edit it at the absolute path you were given. Never edit a source file in
-   the main checkout. Change only the files of your file set: a different agent can own each
-   other file. If a fix needs a file outside your file set, do not apply it; mark the finding
-   `skipped(needs <file>, outside the slice)`.
-4. Commit placement. Amend first: a fix of code that this branch adds goes into the commit that
-   it belongs to. A new commit is the fallback.
-   - Find the target in `<REWRITE_BASE>..HEAD`. A commit older than that range is in the base
-     branch or pushed: never target it. For a defect, it is the commit that introduced
-     the lines (`git blame`, `git log -L`). For a new test, a guard, or a doc fix of code of the
-     range, it is the commit of the feature that the fix completes.
-   - With a target, stage only that fix and run
-     `git commit --fixup=<sha> -m "<message>" -m "Fixup-Target: <full sha>"`. Get the full
-     SHA with `git rev-parse <sha>`. The fixup subject names only the subject of the target, and
-     two commits can have the same subject: the trailer names the exact target. Write one
-     `Fixup-Target` line, as the last paragraph.
-     Write `<message>` as a complete, normal commit message for the fix. The orchestrator uses
-     it if the fixup does not fold. If the fix spans several commits, split it into one fixup
-     per commit when each part makes sense alone; else target the commit of its main part.
-   - Make a normal commit only if the fix corrects code that is older than the range, or if it
-     fits no commit of the range. Never force a fix into a commit where it does not fit, and
-     never stop because a fix cannot be amended: fall back to a normal commit and go on.
-   - One fixup or one commit per independent fix. Never stage an unrelated change into a fixup.
-   - Commit each change. Leave no uncommitted change and no untracked source file in the
-     worktree. If a light check writes files that git does not ignore, for example a
-     dependency folder or build output, keep them and do not commit them. List them in the
-     final message as check output. The next agent of this worktree uses them again.
-   - Do NOT run `git rebase`. Leave each `fixup!` commit in place. The orchestrator folds the
-     fixups after you finish. Never use `git stash` (the stash stack is shared). Do not
-     remove the worktree and do not change its branch.
-5. Record status in the report. Under each finding's `- **Severity:**` line add one line:
-   `- **Status:** fixed(<one line: where and how>)`, `- **Status:** skipped(<reason>)`, or
-   `- **Status:** n/a(<note>)`. If the finding already has a `- **Status:**` line from a run
-   that stopped, replace it. Change only the findings of your set. Change nothing else in the
-   report, also not the `## Fix plan` section. Do not commit the report file. Other agents and
-   the orchestrator edit the report at the same time: if an edit fails because the file
-   changed, read the file again and repeat the edit.
-6. Never push. Never open a pull request.
-7. Final message. This is the only thing the orchestrator sees. Include, in this order:
-   - one line per finding ID: the status and a short detail, and for `fixed` the first line of
-     `<message>` of each commit of the fix,
-   - the subjects of the commits you amended or targeted with a fixup, and the subject of each
-     new normal commit with its reason: older code, or no commit of the range fits,
-   - each file that you changed outside the file set of the slice (there should be none),
-   - the light checks that you ran and their results, verbatim where short,
-   - check output: each path that a light check wrote and that git does not ignore (write
-     `none` if there is none). Run `git -C <WORKTREE> status --porcelain --untracked-files=normal`
-     after your last commit, and copy the path of each `??` line of check output exactly as git
-     prints it. Git
-     shows a new directory as one line, for example `.cache/`: list that line, not a path
-     inside it,
-   - the checks that cover your changes, for the orchestrator to run: the packages, and the
-     test files or test names,
-   - the decisions you made, one numbered entry each: the finding ID, the choice in bold, one
-     sentence on why, and `Rejected:` with each option not taken and its reason in a few words.
-     The orchestrator prints the choice and the sentence on why. Mark a smaller, safe
-     option of a large-scope choice. Do not ask the user; the orchestrator lists them,
-   - notes: a finding you were unsure about, an adjacent defect outside the set (with the file,
-     the function, and the evidence), a change that you could not check.
-```
-
-### Phase 2: after the last slice
-
-1. Remove each slot of the `Slots:` line that is not retired, and remove its `w<K>` from the
-   line: `git worktree remove --force <slot path>` and
-   `git branch -D cr-apply/<branch>/w<K>`. Give each removal as one command with a literal path.
-2. If the `Slots:` line is now empty, remove each pattern of the `Excluded:` line from
-   `<main clone>/.git/info/exclude`, and set the line to `Excluded: none`. Keep the patterns in
-   these two cases:
-   - A retired slot remains: the slot still holds the check output.
-   - `git worktree list` shows a slot of another run, a path that contains
-     `/.claude/worktrees/cr-apply-`. That run can rely on the patterns: without them, its
-     integration fails on the check output, and its slot reset deletes the check output.
-3. Settle each bug that is still open: each `skipped` finding (with `--group`, only of that group),
-   and each failure that the baseline check left. Treat it as the section "Findings that you do not
-   fix" of the rule `workflow.md` says. If that section asks for a fix, make it yourself, and
-   commit and fold it as in "Batch check". Write the result into the `- **Status:**` line of the
-   finding: `fixed(...)`, or `skipped(<reason>, <link of the issue, if any>)`.
-4. Run a final batch check with the full set of commands, also if the last batch check passed.
-   It covers each package, not only the packages of the last batch. Fix its failures as in
-   "Batch check".
-5. Verify the branch state:
-   - `git status --porcelain` shows only untracked files.
-   - `git log --format=%s <REWRITE_BASE>..HEAD | grep -cE '^(fixup|amend|squash)!'` prints `0`.
-   - `git rev-list --count <MERGE_BASE>..HEAD` grew only by the normal commits that the agents
-     and you kept, each with its reason.
-   - Each finding ID of each `done` slice has a `- **Status:**` line in the report.
-
-### Final summary
-
-When the loop stops, report:
-
-- the open bugs and the links of the issues of Phase 2, first,
-- counts per status: fixed, skipped, n/a, failed, and the number of findings in slices that
-  are still `open`,
-- each `failed` slice with its reason, its slot path, and its branch, and each `open` slice
-  that a failed slice blocked,
-- the amended commits, and each new normal commit with its reason,
-- the result of the final batch check, each fix that you made after a batch check, and each
-  failure that the baseline check showed,
-- `git rev-list --count <MERGE_BASE>..HEAD` at the start and at the end,
-- each pattern that stays in `<main clone>/.git/info/exclude`, with the reason (see Phase 2),
-- the backup branch name, and the command to restore it:
-  `git reset --hard <backup-branch>`. First check that `git rev-parse <backup-branch>` still
-  prints the SHA of the fix plan. If it does not, give `git reset --hard <that sha>` instead,
-  and say that the backup branch moved. If the SHA is `unknown`, give no reset command, and say
-  that the backup cannot be verified,
-- one line `Agents: implementer on <model>, effort <effort>`. Write `default` for a value that
-  you did not pass. Use only this line format for the model and the effort of the agents,
-- a `## Decisions I made for you` section, last: every decision entry of every agent, in table
-  order, with the marked smaller, safe options first. Leave out the `Rejected:` text of each
-  entry. Do not ask the user about any of them.
+When no agent works and no slice can start, read `${CLAUDE_SKILL_DIR}/finish.md` and follow it. It
+removes the slots, settles the open bugs, runs the final batch check, and gives the summary.
 
 ### Rules
 
+- Run each rebase with `git -c rebase.updateRefs=false rebase`. Otherwise git can move the backup branch.
 - Never push. Never open a pull request. The user validates and pushes.
 - Never rewrite a commit that is in the base branch. Never rewrite a pushed commit of the
   branch unless the user or the instructions of the project say so.
 - A fix that you make yourself (a check that fails, an open bug of Phase 2)
-  follows the commit placement rule of the agents: amend first, a new commit as the fallback.
+  follows the commit placement rule of the agents (`agent-prompt.md`, item 4): amend first, a new
+  commit as the fallback.
 - Never use bare `git stash`.
 - Never run two agents in the same checkout at the same time. Each agent uses its own slot.
 - Never run two slices with a common file at the same time.
