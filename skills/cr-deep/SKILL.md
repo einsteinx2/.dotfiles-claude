@@ -105,7 +105,7 @@ Apart from the overview and the decisions, do not echo the findings into the cha
 - Write the report file first (same requirements as above), then apply the fixes yourself.
 - Where possible, amend the most appropriate existing commit in this branch if the fix directly relates to that code (cleaner history).
 - If the fix is unrelated or warrants its own commit, create one new commit per independent fix on top of the branch.
-- Never amend a pushed commit, inside or outside the scope of the review. A commit is pushed if `git branch -r --contains <sha>` prints a line. Put the fix for a pushed commit in a new commit on top of the branch.
+- Never amend a pushed commit, inside or outside the scope of the review. A commit is pushed if `git branch -r --contains <sha>` prints a line. Put the fix for a pushed commit in a new commit on top of the branch. The one exception: the instructions of the project permit an amend of a pushed commit of an open pull request. Then you can amend a commit that is only in that pull request, never one that its base branch holds.
 - Never push.
 - Keep the uncommitted work of the user. Do not put it in a fix commit or an amend. If a fix changes code that is not committed yet, leave the fix uncommitted too. If an amend is not safe, create a new commit.
 - Verify each fix with the relevant test, build, or check. Add a regression test for a confirmed bug where it fits. Then read the final diff for changes that you did not intend.

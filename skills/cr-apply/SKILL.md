@@ -52,7 +52,8 @@ Arguments: `$ARGUMENTS`
   Run `git rev-list --reverse <MERGE_BASE>..HEAD --not --remotes`: it lists the commits that
   no remote branch holds, the oldest first. If it lists a commit, `REWRITE_BASE` is the parent
   of the first one. If it lists none, `REWRITE_BASE` is HEAD, and each fix becomes a normal
-  commit. If the user says that the run can rewrite the pushed commits, use `MERGE_BASE`.
+  commit. If the user or the instructions of the
+  project say that the run can rewrite the pushed commits of an open pull request, use `MERGE_BASE`.
 - Refuse if `git rev-list --merges <MERGE_BASE>..HEAD` prints a line. The autosquash rebase
   that folds each fixup would flatten the merge commits of the branch. Tell the user to rebase
   the branch onto its base branch first.
@@ -500,7 +501,7 @@ When the loop stops, report:
 
 - Never push. Never open a pull request. The user validates and pushes.
 - Never rewrite a commit that is in the base branch. Never rewrite a pushed commit of the
-  branch unless the user says so.
+  branch unless the user or the instructions of the project say so.
 - A fix that you make yourself (a check that fails, an open bug of Phase 2)
   follows the commit placement rule of the agents: amend first, a new commit as the fallback.
 - Never use bare `git stash`.
