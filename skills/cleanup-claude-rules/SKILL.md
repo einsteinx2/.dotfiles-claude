@@ -1,6 +1,6 @@
 ---
 name: cleanup-claude-rules
-description: Review and clean up the CLAUDE.md files, the AGENTS.md files, and the rules files of the current repo, or the personal ones with --global. Verifies each fact against the repository, removes stale and unnecessary text, finds duplicates and contradictions, moves path-specific detail into path-scoped rules, splits a file that Claude Code cuts, and proposes plain wording for rules that push an older model, so that each session loads less text and no session misses a rule. Also reports the skills and agents that are over a limit. Claude does the mechanical work and asks the user to confirm judgement calls.
+description: Review and clean up the CLAUDE.md files, the AGENTS.md files, and the rules files of the current repo, or the personal ones with --global. Verifies each fact against the repository, removes stale and unnecessary text, finds duplicates and contradictions, moves path-specific detail into path-scoped rules, splits a file that Claude Code cuts, and proposes plain wording for rules that push an older model, so that each session loads less text and no session misses a rule. Claude does the mechanical work and asks the user to confirm judgement calls.
 disable-model-invocation: true
 argument-hint: "[rules-dir] [--global] [--dry-run]"
 allowed-tools: Read, Grep, Glob, Edit(**/CLAUDE.md), Edit(**/CLAUDE.local.md), Edit(**/AGENTS.md), Edit(**/.claude/rules/**), Edit(~/.claude/CLAUDE.md), Edit(~/.claude/rules/**), Bash(wc:*), Bash(git status:*), Bash(git diff:*), Bash(git ls-files:*), Bash(git check-ignore:*)
@@ -19,7 +19,8 @@ that the repository does not show. Change instruction files only. Do not change 
 code.
 
 `/cleanup-memory` moves rules from the memories into the instruction files. If the user wants
-both cleanups, `/cleanup-memory` runs first.
+both cleanups, `/cleanup-memory` runs first. `/cleanup-skills` cleans up the skills and the agents, and
+`/cleanup-all` runs all the cleanups.
 
 Arguments: `$ARGUMENTS`
 
@@ -106,25 +107,6 @@ defects:
 - Text that loads at launch and applies only to some files.
 - Wording that was necessary only for an older model. Read `${CLAUDE_SKILL_DIR}/wording.md` for the
   signs and for the text that must stay as it is.
-
-**Skills and agents: report only.** No other cleanup covers them, and they have limits too. Look at
-each `.claude/skills/*/SKILL.md` and each `.md` file below `.claude/agents/` of the repo, also in
-subdirectories, or with `--global` at the `skills/` and `agents/` directories beside the personal
-`CLAUDE.md`. Use `find -L`, because they are often symlinks. Leave out skills that you did not get
-from the user or the project, for example `skills/synced`. Do not edit them: a change of the text
-changes what the skill does. Record for the report:
-
-- A `SKILL.md` of more than 500 lines. The documentation tells you to move detail to other files.
-- A `SKILL.md` of more than about 20,000 characters (5,000 tokens). When Claude Code compacts a
-  conversation, it keeps only the first 5,000 tokens of each skill, and 25,000 for all skills
-  together. So a long run loses the later steps, except if the start of the file says to read the
-  file again after a compaction.
-- A `description` plus `when_to_use` of more than 1,536 characters, in a skill without
-  `disable-model-invocation: true`: by default, the list of skills cuts it.
-- Agents that one session loads (the personal agents, and those from the working directory up to the
-  root of the repo) with `description` fields of more than 15,000 tokens together (about 60,000
-  characters): Claude Code shows a warning.
-- A named file, script, flag, or skill that does not exist.
 
 ### Step 3: Verify each fact
 
@@ -253,7 +235,6 @@ Give a short report:
 
 - One table: each file that changed, its lines and characters before and after, and when it loads.
 - Each file that was over the limit of the cut before the run, and if it still is.
-- The skills and agents that are over a limit or name something that does not exist.
 - The count of lines that load at launch, before and after.
 - The changes of each tier: repaired, merged, moved, shortened, reworded, updated, deleted.
 - Each rule that Tier 1 deleted, with its evidence in one line.

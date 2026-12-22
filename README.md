@@ -56,6 +56,8 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 | `/ff-merge` | Rebases a topic worktree branch onto its feature branch, then fast-forwards the feature branch. |
 | `/cleanup-memory` | Reviews and cleans the auto-memory folder of the current project, or of all projects with `--all`. Moves each rule that must always apply into a `CLAUDE.md` file or a rules file. |
 | `/cleanup-claude-rules` | Reviews and cleans the `CLAUDE.md` files and the rules files of the current repo, or the personal ones with `--global`. Removes stale text, duplicates, and conflicts, moves path-specific detail into path-scoped rules, splits a file that Claude Code cuts because of its size, and proposes plain wording for a rule that pushes an older model. |
+| `/cleanup-skills` | Reviews and cleans the skills and the agents of the current repo, or the personal ones with `--global`. Moves the detail of a skill that is too long into side files, and corrects stale pointers. The skill does the same as before. |
+| `/cleanup-all` | Runs all the cleanup skills: parallel agents look, you answer one list of questions, and then the changes follow one job after the other. Covers the project and the personal files, or one of them with `--project` or `--personal`. You can also say "run my cleanup jobs". |
 | `/dotfiles-update` | Updates this repo and runs `install.sh`. |
 | `/dotfiles-models` | Sets the model and the effort of the subagents, with two or three questions on one screen, or at once from a sentence. If the Codex CLI is installed, it also turns reviews by Codex on or off. `show` prints the current setup, `undo` takes back the last change, and `reset` removes the setup. |
 
@@ -70,6 +72,9 @@ The items depend on each other:
 - `/cr-codex` starts the agent `cr-codex-fixer` (`agents/cr-codex-fixer.md`) for the fixes.
 - `/pr-comments` uses `/commit` and `/cr`. With reviews by Codex turned on, it uses `/cr-codex`
   in place of `/cr`.
+- `/cleanup-all` reads the files of `/cleanup-memory`, `/cleanup-claude-rules`, and `/cleanup-skills`. It
+  also runs each skill of the project that has the line `# cleanup-all: yes` in its frontmatter.
+- `/cleanup-skills` reads `wording.md` of `/cleanup-claude-rules`.
 - `/dotfiles-models` writes the role file from `examples/agent-roles.local.md`.
 
 ## Requirements
