@@ -3,8 +3,8 @@
 **Explainer:** [einsteinx2.github.io/.dotfiles-claude](https://einsteinx2.github.io/.dotfiles-claude/)
 shows how the workflow works and why.
 
-This repo holds user-level Claude Code files: skills, rules, agents, and one hook. `install.sh`
-links each item into `~/.claude` and adds the hook to `~/.claude/settings.json`. Your own
+This repo holds user-level Claude Code files: skills, rules, agents, and two hooks. `install.sh`
+links each item into `~/.claude` and adds the hooks to `~/.claude/settings.json`. Your own
 `CLAUDE.md`, skills, rules, and agents stay in place. The repo also holds two skills for the
 Codex CLI, which you link yourself. See [The skills for Codex](#the-skills-for-codex).
 
@@ -30,6 +30,9 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
   `sed` in a Bash command. Each Bash command runs one program on literal absolute paths. Such
   commands pass the permission check with no prompt. See
   [The hook for file edits in Bash](#the-hook-for-file-edits-in-bash).
+- `skill-size.md`: Claude keeps each `SKILL.md` short, because Claude Code keeps only the start of a long
+  skill after a compaction. A hook checks it. See
+  [The hook for the size of a skill](#the-hook-for-the-size-of-a-skill).
 - `zsh.md`: shell rules for the Bash tool. They apply only if your login shell is zsh.
 - `ios-simulators.md`: if [simslim](https://github.com/MobAI-App/simslim) is installed
   (`brew install mobai-app/tap/simslim`), Claude slims each Simulator device that an automated
@@ -52,7 +55,7 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 | `/pr-comments` | Addresses the open review comments on a pull request. It fixes the valid comments, pushes the fixes, replies to each comment, and resolves each thread. It is the only skill that pushes, and only to the pull request that you start it on. |
 | `/ff-merge` | Rebases a topic worktree branch onto its feature branch, then fast-forwards the feature branch. |
 | `/cleanup-memory` | Reviews and cleans the auto-memory folder of the current project, or of all projects with `--all`. Moves each rule that must always apply into a `CLAUDE.md` file or a rules file. |
-| `/cleanup-claude-rules` | Reviews and cleans the `CLAUDE.md` files and the rules files of the current repo, or the personal ones with `--global`. Removes stale text, duplicates, and conflicts, moves path-specific detail into path-scoped rules, splits a file that Claude Code cuts because of its size, and proposes plain wording for a rule that pushes an older model. Reports the skills and agents that are over a limit. |
+| `/cleanup-claude-rules` | Reviews and cleans the `CLAUDE.md` files and the rules files of the current repo, or the personal ones with `--global`. Removes stale text, duplicates, and conflicts, moves path-specific detail into path-scoped rules, splits a file that Claude Code cuts because of its size, and proposes plain wording for a rule that pushes an older model. |
 | `/dotfiles-update` | Updates this repo and runs `install.sh`. |
 | `/dotfiles-models` | Sets the model and the effort of the subagents, with two or three questions on one screen, or at once from a sentence. If the Codex CLI is installed, it also turns reviews by Codex on or off. `show` prints the current setup, `undo` takes back the last change, and `reset` removes the setup. |
 
@@ -73,10 +76,10 @@ The items depend on each other:
 
 - macOS or Linux.
 - `git` and `bash`. The bash 3.2 of macOS works.
-- `python3` 3.8 or later, for `/dotfiles-models` and for the hook (see
+- `python3` 3.8 or later, for `/dotfiles-models` and for the hooks (see
   [The hook for file edits in Bash](#the-hook-for-file-edits-in-bash)). On macOS, the Command
   Line Tools supply it together with `git`. Without `python3`, the script installs each other
-  item and leaves the hook out.
+  item and leaves the hooks out.
 - Optional: the [Codex CLI](https://github.com/openai/codex), for `/cr-codex`, `/cr-deep-codex`,
   and the Codex versions of `/cr` and `/cr-deep`.
 - Optional: the [GitHub CLI](https://cli.github.com) `gh`. `/pr-comments` needs it. The review
@@ -94,7 +97,7 @@ Then start a new Claude Code session.
 Run the scripts as `./install.sh` or with their full path. Do not run them with `sh`, `zsh`, or
 `source`, and do not pipe them to `bash`.
 
-Keep the clone in place. The links and the hook entry are absolute paths into the clone. To move
+Keep the clone in place. The links and the hook entries are absolute paths into the clone. To move
 the clone, run `install.sh --uninstall` in the old location, move the clone, and then run
 `install.sh` again.
 
@@ -412,6 +415,31 @@ script that edits `settings.json`:
 python3 -m unittest discover -s ~/.dotfiles-claude/hooks -p 'test_*.py'
 ```
 
+## The hook for the size of a skill
+
+When Claude Code compacts a long conversation, it keeps only the first 5,000 tokens of each skill. The
+later steps of a longer skill get lost, with no message. The hook `hooks/skill-size.py` runs after each
+edit of a `SKILL.md`, in any repository. If the file has more than 18,000 characters, the hook tells
+Claude to shorten it or to move detail into a side file. The edit stays.
+
+To permit a longer skill, add a line to its frontmatter, with the limit and the reason:
+
+```yaml
+# size-limit: 25000 I want the whole checklist in one file.
+```
+
+The line counts only with a reason, and with a number that has digits only.
+
+To check skills by hand, give the script files or folders. It exits with status 1 if one is too long,
+and with status 2 if it cannot read one:
+
+```sh
+python3 ~/.dotfiles-claude/hooks/skill-size.py ~/.claude/skills
+```
+
+`install.sh` adds the hook to the `hooks.PostToolUse` list of `~/.claude/settings.json`, in the same way as
+the entry of the hook above.
+
 ## What install.sh does
 
 The script is idempotent. Each run does these steps:
@@ -421,11 +449,11 @@ The script is idempotent. Each run does these steps:
 2. If another item with the same name is already there, the script skips it and prints a
    warning. At the end, it exits with status 1.
 3. It removes each link that points into the repo to an item that the repo no longer has.
-4. It adds the entry of the hook to `~/.claude/settings.json`, if the entry is not there. See
+4. It adds the entry of each hook to `~/.claude/settings.json`, if the entry is not there. See
    [The hook for file edits in Bash](#the-hook-for-file-edits-in-bash).
 
 Without `--force`, the script changes a location only if the location is empty or holds a link
-into this repo. In `settings.json`, it changes only the entry of the hook. It never changes your
+into this repo. In `settings.json`, it changes only the entries of the hooks. It never changes your
 `~/.claude/CLAUDE.md`. The one exception is a link from an earlier version of this repo: the
 script removes that link, because the rules replace it.
 
@@ -457,7 +485,7 @@ mv ~/.claude/backups/dotfiles-claude/<timestamp>-<pid>/skills/commit ~/.claude/s
 ~/.dotfiles-claude/install.sh --uninstall
 ```
 
-The script removes each link that points into this repo, and the entry of the hook in
+The script removes each link that points into this repo, and the entry of each hook in
 `settings.json`. It does not touch other items or the backups. If you linked the skills for
 Codex, remove the links yourself: `rm ~/.agents/skills/cr-deep ~/.agents/skills/cr`.
 

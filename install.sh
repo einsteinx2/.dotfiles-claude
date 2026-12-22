@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Link the skills, agents, and rules of this repo into the Claude Code config folder.
-# Add the hook of this repo to settings.json. The script is idempotent. update.sh runs it.
+# Add the hooks of this repo to settings.json. The script is idempotent. update.sh runs it.
 #
 # Usage: install.sh [--force] [--uninstall]
 #   --force      Back up each conflicting item, then replace it with a link.
-#   --uninstall  Remove each link that points into this repo, and the hook entry.
+#   --uninstall  Remove each link that points into this repo, and the hook entries.
 
 # Stop at once if the shell is not bash. The script needs BASH_SOURCE and bash glob rules.
 if [ -z "${BASH_VERSION:-}" ]; then
@@ -219,29 +219,33 @@ have_python3() {
   python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1
 }
 
-# Add or remove the entry of hooks/bash-edit-guard.py in settings.json. python3 edits the file,
-# because bash cannot change JSON safely. The hook itself needs python3 too. The match on
-# "bash-edit-guard." also finds the entry of the first version, hooks/bash-edit-guard.mjs.
+# Add or remove the entry of each hook of the repo in settings.json. python3 edits the file, because
+# bash cannot change JSON safely. The hooks need python3 too. The match on the name with a "." and no
+# extension also finds the entry of the first version of the guard, hooks/bash-edit-guard.mjs.
 hook_failed=0
-set_hook() {
-  local action="$1"
+set_hooks() {
+  local action="$1" name backup=""
 
-  if ! have_python3; then
-    if [ -f "$CLAUDE_DIR/settings.json" ] &&
-      grep -q -F "$REPO/hooks/bash-edit-guard." "$CLAUDE_DIR/settings.json"; then
+  # Without this check, the run for the second hook backs up a file that the first one created.
+  if [ -e "$CLAUDE_DIR/settings.json" ]; then
+    backup="$BACKUP_DIR"
+  fi
+  for name in bash-edit-guard skill-size; do
+    if have_python3; then
+      python3 "$REPO/hooks/settings-hook.py" "$action" "$CLAUDE_DIR/settings.json" \
+        "$REPO/hooks/$name.py" "$backup" || hook_failed=1
+    elif [ -f "$CLAUDE_DIR/settings.json" ] &&
+      grep -q -F "$REPO/hooks/$name." "$CLAUDE_DIR/settings.json"; then
       if [ "$action" = add ]; then
-        echo "hook       not checked (python3 3.8 or later is not installed; the hook entry in settings.json fails until you install python3)"
+        echo "hook       $name not checked (python3 3.8 or later is not installed; the hook entry in settings.json fails until you install python3)"
       else
-        echo "hook       not removed (python3 3.8 or later is not installed). Remove the entry of $REPO/hooks/bash-edit-guard from $CLAUDE_DIR/settings.json." >&2
+        echo "hook       $name not removed (python3 3.8 or later is not installed). Remove the entry of $REPO/hooks/$name from $CLAUDE_DIR/settings.json." >&2
         hook_failed=1
       fi
     elif [ "$action" = add ]; then
-      echo "hook       not added (python3 3.8 or later is not installed; install python3, then run install.sh again)"
+      echo "hook       $name not added (python3 3.8 or later is not installed; install python3, then run install.sh again)"
     fi
-    return 0
-  fi
-  python3 "$REPO/hooks/settings-hook.py" "$action" "$CLAUDE_DIR/settings.json" \
-    "$REPO/hooks/bash-edit-guard.py" "$BACKUP_DIR" || hook_failed=1
+  done
 }
 
 if [ "$uninstall" -eq 1 ]; then
@@ -256,7 +260,7 @@ if [ "$uninstall" -eq 1 ]; then
     prune_links "$sub"
   done
   unlink_old_claude_md
-  set_hook remove
+  set_hooks remove
   echo "Done: $removed removed."
   exit "$hook_failed"
 fi
@@ -296,7 +300,7 @@ for sub in skills agents rules; do
   prune_links "$sub"
 done
 
-set_hook add
+set_hooks add
 
 echo "Done: $linked linked, $relinked relinked, $removed removed, $backed_up backed up, $skipped skipped."
 rc=0
@@ -305,7 +309,7 @@ if [ "$skipped" -gt 0 ]; then
   rc=1
 fi
 if [ "$hook_failed" -ne 0 ]; then
-  echo "The script did not add or update the hook in $CLAUDE_DIR/settings.json. Correct the cause in the hook line above, then run install.sh again." >&2
+  echo "The script did not add or update a hook in $CLAUDE_DIR/settings.json. Correct the cause in the hook line above, then run install.sh again." >&2
   rc=1
 fi
 if [ "$rc" -ne 0 ]; then

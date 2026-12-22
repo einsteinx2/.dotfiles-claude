@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-# Adds or removes the entry of hooks/bash-edit-guard.py in a Claude Code
+# Adds or removes the entry of one hook of this repo (the table HOOKS) in a Claude Code
 # settings.json. install.sh calls it, because bash cannot edit JSON safely.
 #
-# Usage: settings-hook.py add|remove <settings.json> <guard path> [<backup folder>]
+# Usage: settings-hook.py add|remove <settings.json> <hook path> [<backup folder>]
 #
 # It changes only the one entry. It keeps each other key and its order. Before
 # the first change of a file, it copies the file to the backup folder. If the
-# file is not valid JSON, is read-only, or a key has an unexpected type, it
-# changes nothing and exits with status 1.
+# file is not valid JSON, is read-only, or a key has an unexpected type, also the
+# key of another hook of HOOKS, it changes nothing and exits with status 1.
 
 import json
 import os
@@ -15,11 +15,24 @@ import re
 import shutil
 import sys
 
-# The first version of the hook was hooks/bash-edit-guard.mjs. A hook of another name, for
-# example a hooks/bash-edit-guard.sh of the user, is not ours.
-GUARD_NAMES = ('bash-edit-guard.py', 'bash-edit-guard.mjs')
-MARKS = tuple('hooks/' + name for name in GUARD_NAMES)
-USAGE = 'usage: settings-hook.py add|remove <settings.json> <guard path> [<backup folder>]'
+# The key is the file name of the hook. `names` holds each name that the hook had: the first version
+# of the guard was hooks/bash-edit-guard.mjs. A hook of another name, for example a
+# hooks/bash-edit-guard.sh of the user, is not ours.
+HOOKS = {
+    'bash-edit-guard.py': {
+        'names': ('bash-edit-guard.py', 'bash-edit-guard.mjs'),
+        'event': 'PreToolUse',
+        'matcher': 'Bash',
+        'what': 'the hook for file edits in Bash',
+    },
+    'skill-size.py': {
+        'names': ('skill-size.py',),
+        'event': 'PostToolUse',
+        'matcher': 'Edit|Write',
+        'what': 'the hook for the size of a skill',
+    },
+}
+USAGE = 'usage: settings-hook.py add|remove <settings.json> <hook path> [<backup folder>]'
 
 # The whitespace that String.prototype.trim removes.
 JS_SPACE = '\t\n\x0b\x0c\r \xa0' + ''.join(
@@ -36,6 +49,13 @@ def hook_command(guard_path):
             'the path %s holds a character that a shell command cannot quote' % guard_path
         )
     return 'python3 "%s"' % guard_path
+
+
+def spec_of(hook_path):
+    spec = HOOKS.get(os.path.basename(hook_path))
+    if spec is None:
+        raise ValueError('%s is not a hook of this repo' % hook_path)
+    return spec
 
 
 def _is_object(value):
@@ -55,32 +75,33 @@ _MISSING = object()
 def apply(settings, action, guard_path):
     """Returns the new settings and a state: `added`, `updated`, `removed`, or `unchanged`.
 
-    `add` replaces an entry of the guard at any path, of the Python and of the Node version,
-    so a moved clone and an entry of the first version get the new entry. `remove` takes out only the
-    entries of this clone.
+    `add` replaces an entry of the hook at any path and of each of its names, so a moved clone and
+    an entry of the first version get the new entry. `remove` takes out only the entries of this
+    clone. Only a command that this script wrote is ours: a command that the user changed stays.
     """
     command = hook_command(guard_path)
+    spec = spec_of(guard_path)
+    event = spec['event']
     if not _is_object(settings):
         raise ValueError('the file does not hold a JSON object')
     hooks = settings.get('hooks', _MISSING)
     if hooks is not _MISSING and not _is_object(hooks):
         raise ValueError('"hooks" is not an object')
-    entries = _MISSING if hooks is _MISSING else hooks.get('PreToolUse', _MISSING)
-    if entries is not _MISSING and not isinstance(entries, list):
-        raise ValueError('"hooks.PreToolUse" is not a list')
-    if entries is _MISSING:
-        entries = []
-    # The quote stops a match of a clone whose path ends with the path of this clone.
-    clone_marks = tuple(
-        '"%s/%s' % (os.path.dirname(guard_path), name) for name in GUARD_NAMES
-    )
-    marks = MARKS if action == 'add' else clone_marks
+    # install.sh runs the script one time for each hook, so a wrong type must stop each of the runs.
+    for name in sorted({s['event'] for s in HOOKS.values()}):
+        if hooks is not _MISSING and not isinstance(hooks.get(name, []), list):
+            raise ValueError('"hooks.%s" is not a list' % name)
+    entries = [] if hooks is _MISSING else hooks.get(event, [])
+    # install.sh writes absolute paths only: a relative path or one with a variable is the user's.
+    folder = '/(?:[^"$]*/)?hooks' if action == 'add' else re.escape(os.path.dirname(guard_path))
+    own_command = re.compile('|'.join(
+        '%s "%s/%s"' % ('node' if name.endswith('.mjs') else 'python3', folder, re.escape(name))
+        for name in spec['names']
+    ))
 
     def ours(hook):
         text = _command_of(hook)
-        if text is None:
-            return False
-        return any(mark in text for mark in marks)
+        return text is not None and (text == command or own_command.fullmatch(text) is not None)
 
     found = [
         e
@@ -90,7 +111,7 @@ def apply(settings, action, guard_path):
 
     if action == 'add' and len(found) == 1:
         entry = found[0]
-        if entry.get('matcher') == 'Bash' and all(
+        if entry.get('matcher') == spec['matcher'] and all(
             _command_of(h) == command for h in entry['hooks'] if ours(h)
         ):
             return settings, 'unchanged'
@@ -110,14 +131,14 @@ def apply(settings, action, guard_path):
             kept.append(changed)
     if action == 'add':
         hook = {'type': 'command', 'command': command, 'timeout': 10}
-        kept.append({'matcher': 'Bash', 'hooks': [hook]})
+        kept.append({'matcher': spec['matcher'], 'hooks': [hook]})
 
     result = dict(settings)
     next_hooks = dict(hooks) if hooks is not _MISSING else {}
     if kept:
-        next_hooks['PreToolUse'] = kept
+        next_hooks[event] = kept
     else:
-        next_hooks.pop('PreToolUse', None)
+        next_hooks.pop(event, None)
     if next_hooks:
         result['hooks'] = next_hooks
     else:
@@ -217,7 +238,7 @@ def run(action, settings_path, guard_path, backup_dir):
         _remove_file(temp)
         raise
 
-    what = 'the hook for file edits in Bash'
+    what = spec_of(guard_path)['what']
     if state == 'removed':
         print('removed    %s from settings.json' % what)
     else:

@@ -120,6 +120,14 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(state, 'removed')
         self.assertEqual(settings['hooks']['PreToolUse'], [own])
 
+    def test_a_command_that_only_contains_the_path_of_the_hook_stays(self):
+        for own in (GUARD + '.local', 'python3 "%s.local"' % GUARD, 'my-wrapper ' + COMMAND):
+            before = {'hooks': {'PreToolUse': [guard_entry(own), ENTRY]}}
+            self.assertEqual(apply(before, 'add', GUARD), (before, 'unchanged'), own)
+            settings, state = apply(before, 'remove', GUARD)
+            self.assertEqual(state, 'removed')
+            self.assertEqual(settings['hooks']['PreToolUse'], [guard_entry(own)])
+
     def test_remove_takes_out_the_entry_and_the_empty_keys(self):
         settings, state = apply({'model': 'x', 'hooks': {'PreToolUse': [ENTRY]}}, 'remove', GUARD)
         self.assertEqual(state, 'removed')
@@ -155,6 +163,11 @@ class ApplyTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             apply({'hooks': {'PreToolUse': {}}}, 'add', GUARD)
 
+    def test_a_wrong_type_in_the_event_of_another_hook_is_an_error(self):
+        for action in ('add', 'remove'):
+            with self.assertRaisesRegex(ValueError, 'hooks.PostToolUse" is not a list'):
+                apply({'hooks': {'PreToolUse': [ENTRY], 'PostToolUse': {}}}, action, GUARD)
+
     def test_a_path_that_a_shell_cannot_quote_is_an_error(self):
         with self.assertRaises(ValueError):
             hook_command('/home/$USER/hooks/bash-edit-guard.py')
@@ -163,6 +176,44 @@ class ApplyTest(unittest.TestCase):
 
     def test_the_entry_runs_the_guard_with_python3(self):
         self.assertEqual(COMMAND, 'python3 "%s"' % GUARD)
+
+
+class SecondHookTest(unittest.TestCase):
+    SIZE = '/home/me/.dotfiles-claude/hooks/skill-size.py'
+    SIZE_ENTRY = {
+        'matcher': 'Edit|Write',
+        'hooks': [{'type': 'command', 'command': hook_command(SIZE), 'timeout': 10}],
+    }
+
+    def test_each_hook_has_its_own_event_and_keeps_the_other(self):
+        settings, _ = apply({'hooks': {'PostToolUse': [OTHER]}}, 'add', GUARD)
+        settings, state = apply(settings, 'add', self.SIZE)
+        self.assertEqual(state, 'added')
+        both = {'PostToolUse': [OTHER, self.SIZE_ENTRY], 'PreToolUse': [ENTRY]}
+        self.assertEqual(settings['hooks'], both)
+        self.assertEqual(apply(settings, 'add', self.SIZE), (settings, 'unchanged'))
+        settings, state = apply(settings, 'remove', self.SIZE)
+        self.assertEqual(state, 'removed')
+        self.assertEqual(settings['hooks'], {'PostToolUse': [OTHER], 'PreToolUse': [ENTRY]})
+
+    def test_a_command_that_install_sh_cannot_write_stays(self):
+        for command in (
+            'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/bash-edit-guard.py"',
+            'python3 ".claude/hooks/bash-edit-guard.py"',
+            'node "/home/me/hooks/bash-edit-guard.py"',
+            'python3 "/home/me/hooks/bash-edit-guard.mjs"',
+        ):
+            mine = guard_entry(command)
+            settings, state = apply({'hooks': {'PreToolUse': [mine]}}, 'add', GUARD)
+            self.assertEqual((state, settings['hooks']['PreToolUse']), ('added', [mine, ENTRY]))
+
+    def test_a_second_add_with_a_relative_path_changes_nothing(self):
+        settings, _ = apply({}, 'add', 'hooks/skill-size.py')
+        self.assertEqual(apply(settings, 'add', 'hooks/skill-size.py'), (settings, 'unchanged'))
+
+    def test_a_file_that_is_not_a_hook_of_this_repo_is_an_error(self):
+        with self.assertRaises(ValueError):
+            apply({}, 'add', '/home/me/.dotfiles-claude/hooks/other.py')
 
 
 class ToolTest(unittest.TestCase):
