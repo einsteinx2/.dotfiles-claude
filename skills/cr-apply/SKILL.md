@@ -293,9 +293,9 @@ work in their own slots at the same time, and the integration does not touch the
    behavior change), and each problem that `integrate-slices.sh` reports. Put anything
    particularly important on its own line: a safety invariant, a behavior change, a finding
    left open, a defect outside the slice. Add each such defect to the report as a finding with
-   the status `skipped(outside the slice)`, so that a resumed run still has it for Phase 2. Keep
-   the decisions of the agent for the final summary. If the user asks for the full messages,
-   print them verbatim.
+   the status `skipped(outside the slice, group <group of the slice>)`, so that a resumed run still
+   has it for Phase 2. Keep the decisions of the agent for the final summary. If the user asks for
+   the full messages, print them verbatim.
 
 To **retire** a slot, keep its worktree and its branch as they are, and give it no other slice.
 The user can inspect the work in it. To keep N slots in use, create a new slot with the lowest
@@ -466,11 +466,11 @@ agent, or finder. Do not use any multi-agent orchestration. One agent does this 
    - `git worktree list` shows a slot of another run, a path that contains
      `/.claude/worktrees/cr-apply-`. That run can rely on the patterns: without them, its
      integration fails on the check output, and its slot reset deletes the check output.
-3. Settle each bug that is still open: each `skipped` finding, and each failure that the baseline
-   check left. Treat it as the section "Findings that you do not fix" of the rule `workflow.md`
-   says. If that section asks for a fix, make it yourself, and commit and fold it as in "Batch
-   check". Write the result into the `- **Status:**` line of the finding: `fixed(...)`, or
-   `skipped(<reason>, <link of the issue, if any>)`.
+3. Settle each bug that is still open: each `skipped` finding (with `--group`, only of that group),
+   and each failure that the baseline check left. Treat it as the section "Findings that you do not
+   fix" of the rule `workflow.md` says. If that section asks for a fix, make it yourself, and
+   commit and fold it as in "Batch check". Write the result into the `- **Status:**` line of the
+   finding: `fixed(...)`, or `skipped(<reason>, <link of the issue, if any>)`.
 4. Run a final batch check with the full set of commands, also if the last batch check passed.
    It covers each package, not only the packages of the last batch. Fix its failures as in
    "Batch check".
