@@ -52,7 +52,7 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 | `/pr-comments` | Addresses the open review comments on a pull request. It fixes the valid comments, pushes the fixes, replies to each comment, and resolves each thread. It is the only skill that pushes, and only to the pull request that you start it on. |
 | `/ff-merge` | Rebases a topic worktree branch onto its feature branch, then fast-forwards the feature branch. |
 | `/cleanup-memory` | Reviews and cleans the auto-memory folder of the current project, or of all projects with `--all`. Moves each rule that must always apply into a `CLAUDE.md` file or a rules file. |
-| `/cleanup-claude-rules` | Reviews and cleans the `CLAUDE.md` files and the rules files of the current repo, or the personal ones with `--global`. Removes stale text, duplicates, and conflicts, and moves path-specific detail into path-scoped rules. |
+| `/cleanup-claude-rules` | Reviews and cleans the `CLAUDE.md` files and the rules files of the current repo, or the personal ones with `--global`. Removes stale text, duplicates, and conflicts, moves path-specific detail into path-scoped rules, and splits a file that Claude Code cuts because of its size. Reports the skills and agents that are over a limit. |
 | `/dotfiles-update` | Updates this repo and runs `install.sh`. |
 | `/dotfiles-models` | Sets the model and the effort of the subagents, with two or three questions on one screen, or at once from a sentence. If the Codex CLI is installed, it also turns reviews by Codex on or off. `show` prints the current setup, `undo` takes back the last change, and `reset` removes the setup. |
 

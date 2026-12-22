@@ -9,8 +9,8 @@ Clean up the auto-memory directory. The cleanup has two goals:
 
 - Remove each memory that is stale or not necessary.
 - Move each rule that must always apply into an instruction file. An instruction file is a
-  `CLAUDE.md` file, a `CLAUDE.local.md` file, or a rules file. Each session loads the instruction
-  files in full, so they are more reliable than a memory.
+  `CLAUDE.md` file, a `CLAUDE.local.md` file, or a rules file. Claude Code loads them by a fixed
+  rule, at launch or with a matching file, so they are more reliable than a memory.
 
 You do most of the work. The user confirms the judgement calls, because the user can know things
 that the repository does not show. The backup of step 1 lets the user restore a memory that you
@@ -28,10 +28,11 @@ Arguments: `$ARGUMENTS`
 
 ### Why this cleanup matters
 
-- Each session loads `MEMORY.md` in full. Only the first 200 lines or 25 KB load. An entry
-  after that limit is not seen.
-- A session reads a memory file only when its index line looks relevant. A vague index line
-  hides a good memory. A rule that must apply in each session is not safe in a memory.
+- With auto memory on, each session loads the first 200 lines or 25 KB of `MEMORY.md`, whichever
+  comes first. An entry after that limit is not seen.
+- A session reads a memory file on demand, and the index line tells it that the file exists. A
+  vague index line hides a good memory. A rule that must apply in each session is not safe in a
+  memory.
 - A memory records what was true on the day it was written. A stale memory steers later
   sessions wrong with full confidence. This is the largest risk.
 - Two memories on one topic can disagree after one of them changes.
@@ -109,7 +110,11 @@ and in the report.
 - **Environment observation** (a tool failed, a version is installed): repeat the check if the
   check is cheap and safe.
 - **Rule or fact:** search the instruction files that apply to the project, and the code. If
-  the repository now records the same thing, the memory is a duplicate.
+  the repository now records the same thing, the memory is a duplicate. An instruction file counts
+  only if each session that needs the rule loads that part of the file. A file with narrower
+  `paths` does not count, and neither does text after the cut (see "Promotions"). A project rules
+  file behind a symlink to a target outside the project counts only if it has no `paths` and the
+  user approved external imports.
 - **Topic:** compare the memory with the other memories. Find the ones that overlap or disagree.
 
 The memory types go stale at different rates:
@@ -128,7 +133,7 @@ The memory types go stale at different rates:
 | Update  | Part of the fact changed, and you verified the new value.                    |
 | Merge   | Two or more memories cover one topic.                                        |
 | Delete  | The memory is stale, completed, wrong, not necessary, or a duplicate.        |
-| Promote | The rule or fact belongs in an instruction file that each session loads.     |
+| Promote | The rule or fact belongs in an instruction file.                             |
 | Ask     | You cannot decide from the evidence.                                         |
 
 Signs of a Delete:
@@ -204,7 +209,9 @@ If the user keeps a memory against your recommendation, add the line
 `Reviewed <YYYY-MM-DD>: kept by the user` to the body of that memory. Replace an older line of
 this form.
 
-After each deletion or rename, update the index and each `[[link]]` that named the memory.
+After each deletion or rename, update the index and each `[[link]]` that named the memory. At the
+end, run `wc -lc` on `MEMORY.md`. If it is at or over 200 lines or 25 KB, shorten its lines or
+propose more merges.
 
 #### Promotions
 
@@ -224,16 +231,28 @@ For each Promote, choose the target first:
 
 If `CLAUDE_CONFIG_DIR` is set, the global files are in that directory and not in `~/.claude`.
 
+If the project has an `AGENTS.md` and no `CLAUDE.md`, do not create a `CLAUDE.md` or a
+`CLAUDE.local.md`: by default, Claude Code then stops reading the `AGENTS.md`. Use a file in
+`.claude/rules/` instead. For a personal rule, name it `<topic>.local.md`.
+
 Then do these steps:
 
 1. Read the target file and the other instruction files that apply. If one of them already
-   states the rule, the memory is a Delete with hard evidence. Apply the Delete with the rules
-   of the tier that fits it above. Stop the steps for this memory.
-2. If the target file is a symlink, resolve it. The file that it points to is the target, and
-   it can be in another repository. Name that repository in the proposal.
-3. Shorten the memory to the rule and its reason. Each session loads the text, so each line
-   has a cost. Write the text in the style of the target file, and choose the section that
-   fits.
+   states the rule and counts (see "Rule or fact" in step 3), the memory is a Delete with hard
+   evidence. Apply the Delete with the rules of the tier that fits it above. Stop the steps for
+   this memory.
+2. If the target file or a directory above it is a symlink, resolve it. The real path is the
+   target, and it can be in another repository. Name that repository in the proposal. If other
+   people use that repository, a personal preference does not go there. Choose a file outside it that
+   loads in the same projects, for example `~/.claude/rules/<topic>.local.md` for a preference for
+   all projects, and resolve its path too. If the target does not count (see "Rule or fact" in
+   step 3), choose another one or keep the memory.
+3. Shorten the memory to the rule and its reason. Each line has a cost in each session that loads
+   it. Write the text in the style of the target file, and choose the section that fits. Then run
+   `wc -m` on the target, and add the text of all its promotions. Claude Code cuts a file that loads
+   on demand after 40,000 characters in a session with a context window of 200K, so the sum stays
+   below that and below each size limit of the project. If the target has no room, choose another
+   file that loads in the same sessions.
 4. Show the exact text, the file, and the position. Ask the user to approve it. Group the
    promotions in one `AskUserQuestion` call where possible.
 5. If the user approves, make the edit and delete the memory in this run.
@@ -241,8 +260,8 @@ Then do these steps:
      first edit.
    - If the target file is in a repository, leave the edit as an uncommitted change. Git holds
      the old text.
-   - If the target is a new `CLAUDE.local.md` file, confirm with `git check-ignore` that git
-     ignores it. If git does not ignore it, tell the user.
+   - If the target is a new `CLAUDE.local.md` or `<topic>.local.md` file in a repository, confirm
+     with `git check-ignore` that git ignores it. If git does not ignore it, tell the user.
 6. If the user rejects the promotion, keep the memory and add the line
    `Reviewed <YYYY-MM-DD>: kept by the user`.
 
@@ -253,8 +272,8 @@ the memory in this run. A later run deletes the memory when the hook exists.
 
 Give a short report:
 
-- The count of memories before and after, and the line count of `MEMORY.md` against the limit
-  of 200 lines. For `--all`, give one line for each directory.
+- The count of memories before and after, and the lines and bytes of `MEMORY.md` against the limits
+  of 200 lines and 25 KB. For `--all`, give one line for each directory.
 - The changes of each tier: repaired, updated, merged, deleted.
 - Each memory that Tier 1 deleted, with its evidence in one line.
 - The memories that the user chose to keep against your recommendation.
