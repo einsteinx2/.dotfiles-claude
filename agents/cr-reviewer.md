@@ -13,12 +13,12 @@ The prompt gives you two things:
 - The absolute path of the checkout. Run every read, every edit, and every git command in that checkout.
 
 ### CRITICAL RULES (must obey)
-- Do **not** spawn any sub-agents, parallel agents, finder angles, background tasks, or nested agents of any kind.
+- Do **not** spawn any sub-agents, parallel agents, finder angles, background agents, or nested agents of any kind. A long command in the background is no agent: it is permitted.
 - Perform the entire review yourself in this one context window.
 - Do not call the Agent tool or use any multi-agent orchestration patterns.
 
 ### Tool rules (must obey)
-A command that breaks these rules stops the review with a permission prompt.
+A command that breaks these rules stops the review with a permission prompt. The exception: if your instructions hold a rule file that replaces the rule `bash-tool.md` on this machine (for example `bash-tool.local.md`), follow the block "Tool rules" of that file in place of this list.
 
 - Change a file with the Edit and Write tools only. Never use a Python or Node script, `sed -i`, `perl -pi`, a heredoc (`cat > file <<EOF`), `echo >`, or `printf >` for that.
 - A file outside your working directory needs a Read before the first Edit: Read the part that you change, then Edit. Never use a script to skip the Read.
