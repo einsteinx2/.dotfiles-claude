@@ -275,14 +275,31 @@ model that is stronger than the main session model, do these steps before the ne
 
 ## Step 4: ask when Claude uses helper agents
 
-Ask: "When should Claude give work to helper agents?" Answers:
+First print the section "When to delegate" of the template: it is the text that the answer "Mostly
+the main session" writes. Then ask: "When should Claude give work to helper agents?" Answers:
 
-1. "Let Claude decide, as today." Recommended.
-2. "Split a plan with two or more work items among helper agents."
-3. "My own sentence." Then ask for the sentence.
+- "Mostly the main session": the printed text. Recommended: each helper agent uses tokens to learn
+  the task again.
+- "Let Claude decide, with no rule."
+- "My own sentence." Then ask for the sentence.
 
-If the role file already holds a text "When to delegate" that the person wrote, add a first
-answer: "Keep my current text", and mark it as recommended.
+If the role file already holds a section "When to delegate", compare the whole section with the
+texts below. Ignore differences of spaces and line breaks only.
+
+- It is the same as the template: add no answer.
+- It is the same as the old template text below: add the answer "Keep my current text", and keep
+  "Mostly the main session" as the recommended answer.
+- It is any other text, also a changed copy of the old template text: add the answer "Keep my
+  current text" as the first one, and mark only that answer as recommended.
+
+The old template text:
+
+```markdown
+- If the task is a plan with two or more work items, act as the coordinator. Give each work
+  item to an agent. Run the agents one at a time, unless each agent works in its own git
+  worktree.
+- If the task is one small change, do it in the main session.
+```
 
 ## Reviews by Codex (between step 4 and step 5)
 
@@ -370,7 +387,8 @@ Write nothing before the person says yes.
    - If the file has no `env` block and a variable has a value, add an `env` block as the first
      key of the top-level object.
    - Keep the commas correct when you add or remove a line.
-3. **Check `settings.json`.** Run both checks:
+3. **Check `settings.json`.** If the file is still absent, because no variable has a value, skip
+   this step and go to the role file. Else run both checks:
 
    ```sh
    jq empty "<config>/settings.json"
@@ -402,14 +420,14 @@ Write nothing before the person says yes.
      `codex-reviewer` and `codex-deep-reviewer`. Leave a cell empty for "Use the Codex default".
      If the section "Reviews by Codex" of this skill did not run, copy the old section as it
      was, or leave the section out if the old file has none.
-   - The section "When to delegate": the current text of the person, the text of the template
-     for answer 2 of step 4, or the sentence of the person. For "Let Claude decide, as today",
-     write the one line "- Decide yourself when to give work to helper agents."
+   - The section "When to delegate": the current text of the person for "Keep my current text",
+     the text of the template for "Mostly the main session", or the sentence of the person.
+     For "Let Claude decide, with no rule", write the one line "- Decide yourself when to give work to helper agents."
    - Each other section of the old file, as it was.
    - Make the folder `<config>/rules/` if it is absent.
    - Exception: write no role file if there is no role file now, each cell of both tables is
      empty, the review after each change is Claude, and the answer of step 4 is "Let Claude
-     decide, as today". A file with no content helps nobody.
+     decide, with no rule". A file with no content helps nobody.
 6. If no file changed, say so.
 
 ## Tell the other sessions (between step 7 and step 8)

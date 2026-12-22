@@ -21,7 +21,11 @@ Each row is optional. The values are Codex values. An empty cell means "use the 
 
 ## When to delegate
 
-- If the task is a plan with two or more work items, act as the coordinator. Give each work
-  item to an agent. Run the agents one at a time, unless each agent works in its own git
-  worktree.
-- If the task is one small change, do it in the main session.
+Work in the main session by default. Use agents when the pieces are independent and large, or when
+the work would fill the context with output that you do not need later. The number of work items
+alone is not a reason.
+
+In a long plan whose steps depend on each other, stay in the main session. Hand off a step only when
+it is very large.
+
+A skill or a rule that starts its own agents, for example a review, still does so.
