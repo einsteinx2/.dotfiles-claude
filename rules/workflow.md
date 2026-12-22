@@ -13,9 +13,11 @@ Finish each change that the user asks for with the two steps below.
      count. If the role file, its section, or its line is missing, use Claude. An instruction
      of the user in the conversation wins over the line.
    - **The scope.** Before step 1, record `git rev-parse HEAD`. After step 1, count the new
-     commits with `git rev-list --count <that-sha>..HEAD`.
+     commits with `git rev-list --count --first-parent <that-sha>..HEAD`. The option counts a
+     merge as one commit, as `HEAD~N` does.
      - If that count equals the number of commits that the branch is ahead of the remote
-       default branch (for example `origin/main`), plain `/cr --fix` is correct.
+       default branch (for example `origin/main`), also with `--first-parent`, plain `/cr --fix`
+       is correct.
      - If it does not, the branch carries earlier work. Scope the review explicitly:
        `/cr --fix — review only the last N commits, not the whole branch against main`.
        Without this scope, the reviewer reviews again each commit that is already on the
