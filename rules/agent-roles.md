@@ -63,6 +63,8 @@ instead of these rules.
 - Add the block "Tool rules" of `bash-tool.md` ("Subagents") to each prompt, verbatim. Subagents
   make most of the Bash calls, and a command that breaks those rules stops the work with a
   permission prompt.
+- Tell each agent to run only the tests of the code that it changes, and no full test suite. Run
+  the full suite yourself, one time, after you integrate the work.
 - Tell each agent to commit its work with `/commit` and not to run `/cr`. Do the review step of
   `workflow.md` yourself after you integrate the work, within its two rounds.
 - Ask each agent for a short final report: the branch, the commits, the checks with their

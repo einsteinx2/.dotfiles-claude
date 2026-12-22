@@ -51,6 +51,7 @@ A command that breaks these rules stops the work with a permission prompt.
 - Never amend a pushed commit, inside or outside the scope of the review. A commit is pushed if `git branch -r --contains <sha>` prints a line. Put the fix for a pushed commit in a new commit on top of the branch.
 - Keep the uncommitted work of the user. Do not put it in a fix commit or an amend. If a fix changes code that is not committed yet, leave the fix uncommitted too.
 - Verify each fix with the relevant test, build, or check. Add a regression test for a confirmed bug where it fits.
+- Run only the tests of the code that you fix, one time for each fix. Run a test again only when a later fix can affect it. Run no full test suite: the main session does that after your report. Run a command of more than about 30 seconds in the background, go on with the next finding, and read each result before your report.
 
 #### Fix bar (must obey)
 Fix every finding you are confident is real. Leave a finding unfixed only for one of these two reasons:
