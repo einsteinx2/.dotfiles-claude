@@ -749,7 +749,7 @@
 <section id="rules" data-label="Rules">
   <div class="wrap">
     <p class="src">rules/</p>
-    <h2>Seven rules load in every session.</h2>
+    <h2>Eight rules load in every session.</h2>
     <p class="why">Claude Code loads each file in <code>~/.claude/rules/</code> in every project. They add to your own <code>CLAUDE.md</code>. They do not replace it.</p>
     <div class="grid g3">
       <div class="card">
@@ -758,16 +758,16 @@
       </div>
       <div class="card" style="grid-row: span 2">
         <h3>writing-style.md</h3>
-        <p class="small">All prose is in Simplified Technical English (ASD-STE100): chat messages, plans, commit messages, PR text, and code comments.</p>
+        <p class="small">Claude writes for a smart reader who did not follow the work.</p>
         <ul class="plain small">
-          <li>Less ambiguity: one word, one meaning.</li>
-          <li>Faster human review of commits and reports.</li>
-          <li>No filler, no hedging.</li>
+          <li>The answer comes first, then only the detail that you need.</li>
+          <li>Everyday words and natural sentences.</li>
+          <li>No invented names, and new technical terms are explained.</li>
           <li>Much less tiring to read agent output all day.</li>
         </ul>
         <div class="ba">
           <p class="before"><b>Before</b>It might be worth considering moving the cache, since it seems like it could possibly be causing some of the flakiness we've been seeing.</p>
-          <p class="after"><b>After</b>The handlers share the cache. This causes the flaky test. Move the cache into the request.</p>
+          <p class="after"><b>After</b>The cache may cause some of the flaky tests. I suggest moving it and running them again.</p>
         </div>
       </div>
       <div class="card">
@@ -791,8 +791,8 @@
         <p class="small">Slims each Simulator device that an automated test uses, if <code>simslim</code> is installed.</p>
       </div>
       <div class="card">
-        <h3>This page</h3>
-        <p class="small muted">The text on this page follows <code>writing-style.md</code> too.</p>
+        <h3>skill-size.md</h3>
+        <p class="small">Keeps each <code>SKILL.md</code> short, because Claude Code keeps only the start of a long skill after a compaction.</p>
       </div>
     </div>
   </div>
@@ -801,7 +801,7 @@
 <section id="tools" data-label="Other tools">
   <div class="wrap">
     <p class="src">skills/</p>
-    <h2>Six more skills.</h2>
+    <h2>Eight more skills.</h2>
     <p class="why">These support the workflow. You run each one when you need it.</p>
     <div class="grid g3">
       <div class="card"><h3>/pr-comments</h3><p class="small">Addresses the open review comments on a pull request. It checks each comment against the code and fixes the valid ones. Then it pushes, replies to each comment, and resolves each thread. If it folds a fix into a pushed commit of your branch, it makes a backup branch first and pushes with <code>--force-with-lease</code>.</p></div>

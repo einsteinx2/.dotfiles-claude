@@ -23,7 +23,8 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
   the fix to the branch of that PR, with no second question. After each push to an open PR, it
   brings the title and the description of the PR up to date. Claude does each change in a
   worktree under `.claude/worktrees/`, and the main clone stays on `main`.
-- `writing-style.md`: Claude writes all prose in Simplified Technical English (ASD-STE100).
+- `writing-style.md`: Claude writes for a reader who did not follow the work: the answer first, in everyday
+  words, with no invented names, and with new technical terms explained.
 - `ui-text.md`: Claude writes no explanations into the interface of an app. Labels, titles, and
   button names carry the meaning.
 - `bash-tool.md`: Claude changes and reads files with its file tools, not with a script or

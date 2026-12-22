@@ -20,8 +20,8 @@ Do not propose a change for these:
 
 - A safety rule, or a question before an action that is destructive, hard to undo, or visible to
   other people. Emphasis on such a rule can stay.
-- A choice of the user. It is a preference and not a workaround. Examples are a controlled language
-  such as Simplified Technical English, the tone, when to delegate, and when to ask first.
+- A choice of the user. It is a preference and not a workaround. Examples are a writing style, the tone,
+  when to delegate, and when to ask first.
 - A date, an incident, or a number that tells why a rule exists or until when a fact holds.
 - A prohibition that has a reason, or that answers a failure that someone saw.
 - An exact command or an exact order of steps, where only one order is safe.
