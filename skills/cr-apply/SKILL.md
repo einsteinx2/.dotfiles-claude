@@ -302,7 +302,9 @@ The user can inspect the work in it. To keep N slots in use, create a new slot w
 free K when a slice needs one.
 
 A failed slice does not stop the run. The other slices continue. Each open slice with a common
-file stays `open`, and the final summary names it.
+file stays `open`, and the final summary names it. In the report, change the status of each `fixed`
+finding of the failed slice to `failed(not integrated, w<K>)`, unless `integrate-slices.sh` printed
+a `folded`, `on-top`, or `dropped` line for each commit of the finding.
 
 #### Batch check
 
@@ -430,7 +432,8 @@ agent, or finder. Do not use any multi-agent orchestration. One agent does this 
    changed, read the file again and repeat the edit.
 6. Never push. Never open a pull request.
 7. Final message. This is the only thing the orchestrator sees. Include, in this order:
-   - one line per finding ID: the status and a short detail,
+   - one line per finding ID: the status and a short detail, and for `fixed` the first line of
+     `<message>` of each commit of the fix,
    - the subjects of the commits you amended or targeted with a fixup, and the subject of each
      new normal commit with its reason: older code, or no commit of the range fits,
    - each file that you changed outside the file set of the slice (there should be none),
