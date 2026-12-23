@@ -7,6 +7,8 @@ argument-hint: "[--fix] [--model <alias>] [--effort <level>] [scope]"
 
 You are performing a **thorough multi-agent code review**. You are the **orchestrator**. You run in the main session and dispatch the review agents from it.
 
+After a compaction of the conversation, read `${CLAUDE_SKILL_DIR}/SKILL.md` again, then continue at the step that you were at.
+
 ### Instructions
 - Inspect the complete scope first. Then decide the angles and the number of review agents from the actual changes.
 - Spawn multiple specialized parallel sub-agents / finder angles to cover different aspects of the review thoroughly.

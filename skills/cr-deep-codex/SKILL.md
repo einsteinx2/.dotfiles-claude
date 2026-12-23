@@ -9,6 +9,10 @@ Run one Codex review and relay its result. Do not review the code yourself, and 
 file in the checkout. Codex runs its own skill `cr-deep` (`codex/skills/cr-deep` of this repo),
 which holds the review instructions.
 
+After a compaction of the conversation, read this file (`${CLAUDE_SKILL_DIR}/SKILL.md`) again, then
+continue at the step that you were at. The script can still run in the background: do not start it a
+second time.
+
 Arguments: `$ARGUMENTS`
 
 ### Steps

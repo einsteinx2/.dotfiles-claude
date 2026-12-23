@@ -13,6 +13,10 @@ with no agent. It follows `codex/skills/cr/reviewer.md`, the Codex version of
 `agents/cr-reviewer.md`. The fix agent keeps the report and the fixes out of
 the context of this session, as the agent of `/cr --fix` does.
 
+After a compaction of the conversation, read this file (`${CLAUDE_SKILL_DIR}/SKILL.md`) again, then
+continue at the step that you were at. The script or the fix agent can still run in the background: do
+not start it a second time.
+
 Arguments: `$ARGUMENTS`
 
 ### Steps
