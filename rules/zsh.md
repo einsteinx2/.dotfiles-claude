@@ -13,10 +13,12 @@ Write commands so they work the first time.
 - If a glob must expand and can match nothing, add the `(N)` qualifier: `ls *.log(N)`.
 - Do not rely on word splitting of an unquoted `$var`. zsh does not split it. Use an array
   or `${=var}`.
-- Arrays start at index 1. `shopt`, `read -p`, `${arr[@]:0:1}`, and `declare -A` are
-  bash-only.
+- Arrays start at index 1. `shopt` is bash-only. `declare -A` works in zsh, but not in the bash 3.2
+  of macOS.
+- `read -p` shows a prompt only in bash. In zsh, it reads from a coprocess: use
+  `read 'answer?Prompt: '`.
 - If a command needs bash semantics, run it as `bash -c '...'` or write a script with
   `#!/usr/bin/env bash`.
-- `noclobber` is on. A redirect `cmd > file` to a file that exists fails at once with "file
+- `noclobber` can be on. Then a redirect `cmd > file` to a file that exists fails at once with "file
   exists", and the command never runs. Use `>|` (or a new file name) to overwrite a log or
   output file, especially in background jobs.
