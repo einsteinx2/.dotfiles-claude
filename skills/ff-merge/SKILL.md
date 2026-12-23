@@ -9,8 +9,8 @@ The feature branch lives in another worktree, and the user works there at the sa
 
 ### Find the feature branch
 - If an argument names a branch, use it.
-- Otherwise read the branch's creation entry:
-  `git reflog show --format='%gs' <topic branch> | tail -1`. If it reads
+- Otherwise read the branch's creation entry, the last line of
+  `git reflog show --format='%gs' <topic branch>`. If it reads
   `branch: Created from <name>` and `<name>` is checked out in another worktree, use it.
 - Otherwise run `git worktree list` and take every other worktree's branch as a candidate. Drop
   `main`, `master`, and any branch with `backup` in its name.
@@ -28,11 +28,9 @@ The feature branch lives in another worktree, and the user works there at the sa
   directory is not the feature worktree, stop and report the commands for the user to run.
 
 ### Preflight (stop and report on any failure)
-- This worktree must be clean: `git status --porcelain` prints nothing. Untracked files are fine.
-- The feature worktree must not have uncommitted changes to any file the topic commits touch.
-  Compare `git -C <feature path> status --porcelain` against
-  `git diff --name-only <merge-base>..HEAD`. If they overlap, stop: the user must commit or move
-  that work first. Never stash in either worktree; the stash stack is shared.
+- This worktree must have no change to a tracked file: `git status --porcelain` prints nothing, or only
+  `??` lines. Untracked files are fine.
+- Never stash in either worktree; the stash stack is shared.
 - The topic branch must be ahead of the feature branch by at least one commit
   (`git rev-list --count <feature>..HEAD` > 0). If not, report that there is nothing to land.
 
@@ -45,6 +43,12 @@ The feature branch lives in another worktree, and the user works there at the sa
 - After the rebase, print `git log --oneline <feature>..HEAD` so the user sees what will land.
 
 ### Fast-forward
+- The feature worktree must not have uncommitted changes to any file that the topic commits touch.
+  Check this now and not before the rebase, because a rebase can change the list of files. Compare
+  `git -C <feature path> status --porcelain --no-renames --untracked-files=all` with
+  `git -C <feature path> diff --no-renames --name-only <feature>..<topic branch>`. If a file is in
+  both, stop and report it: the user must commit or move that work first. Say that the topic branch
+  is rebased, but not landed.
 - Run `git -C <feature path> merge --ff-only <topic branch>`.
 - If it fails, report the error and stop. Do not fall back to a merge commit or a force move.
 - Confirm with `git -C <feature path> log --oneline -1` that the feature branch tip equals the

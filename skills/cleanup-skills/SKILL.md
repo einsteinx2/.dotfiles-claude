@@ -121,7 +121,8 @@ If a change fits two tiers, use the higher one.
   names it.
 - Each pointer to a side file and to a section title resolves.
 - No `SKILL.md` is over its limit. The program `skill-size.py`, in the `hooks/` folder of the repository
-  that holds this skill, checks this for a list of files and folders.
+  that holds this skill, checks this for a list of files and folders. Give it the folder of each skill in the
+  scope: for the whole personal `skills/` folder, it also reports the synced skills.
 - The frontmatter parses. If the `claude` command exists, run `claude plugin validate --strict <folder>` on
   each real `skills/` and `agents/` folder that holds a changed file. It does not follow symlinks, so its
   warning about one is not a defect.
