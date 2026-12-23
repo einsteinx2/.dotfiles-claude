@@ -7,15 +7,17 @@ argument-hint: "[--project | --personal] [--dry-run] [job ...]"
 Run the cleanup jobs of the user. Each job is a skill of its own, and its `SKILL.md` holds its rules. This
 skill only decides the order, collects the questions, and gives one report.
 
-After a compaction of the conversation, read `${CLAUDE_SKILL_DIR}/SKILL.md` again, then `decisions.md` and
-the proposals in the proposal folder (step 1), then the `SKILL.md` of the current job.
+After a compaction of the conversation, read `${CLAUDE_SKILL_DIR}/SKILL.md` again, then `table.md`,
+`decisions.md`, and the proposals in the proposal folder (step 1), then the `SKILL.md` of the current job.
+With no `decisions.md` yet, ask again for each answer that you no longer have.
 
 Arguments: `$ARGUMENTS`
 
 - With no argument, clean up the current project and the personal files.
 - `--project` or `--personal`: only one of the two. A request in words ("only my personal files") counts
   the same.
-- `--dry-run`: do steps 1 and 2, show the combined proposal, and change nothing.
+- `--dry-run`: do steps 1 and 2 and items 1 and 2 of step 3, and change nothing. The user can apply the
+  result later in the same session: see "Apply after a dry run".
 - One or more names: only these jobs, for example `memory` or `skills`.
 
 The scope limits each job too. With `--project`, job 1 moves no memory into a personal file: it keeps the
@@ -86,10 +88,13 @@ Read each proposal file. Then:
 
 1. Remove a change that two proposals make. If two proposals disagree on one text, make one question of
    them. A rule that job 1 moves and job 2 deletes is such a case.
-2. For `--dry-run`, show the combined proposal and stop.
-3. Show one table of the changes to confirm, over all jobs, with a number for each row. Ask one question
-   for it: all, or all except some rows. Then ask the single questions with `AskUserQuestion`, up to four
-   in one call, the recommendation first.
+2. Write `table.md` in the proposal folder: the scope and the jobs of the run, one numbered row for each
+   change to confirm with its `<job>-<column>-<number>`, the single questions, and the count of the
+   first-tier changes. For `--dry-run`, show it and stop. End with the path of the folder and with: "To
+   apply it, say so in this session. You can leave out rows by number."
+3. Show the numbered rows of `table.md`, over all jobs. Ask one question for them: all, or all except some
+   rows. Then ask the single questions with `AskUserQuestion`, up to four in one call, the recommendation
+   first.
 4. If there is nothing to confirm, ask nothing.
 5. Write `decisions.md` in the proposal folder before the first change. It has one line for each change:
    `<job>-<column>-<number>`, then `first tier`, `approved`, or `rejected`, then `open`. If an answer
@@ -100,6 +105,23 @@ Read each proposal file. Then:
 approved.** Each other change is a new question, up to the end of the run, also if it corrects a failed
 check, fixes a review finding, or gives an approved change another text, file, or position. Never lower
 the tier of a change.
+
+### Apply after a dry run
+
+If the user asks to apply the result of a dry run of this session, do not search again:
+
+1. Read `table.md` and each proposal file. If one of them is gone, do the dry run again with the same scope,
+   show the new table, and stop. An answer to the old table does not count for the new one.
+2. Do items 1 and 2 of step 1 now, because the dry run made no worktree. A proposal names the path that
+   its agent read: make the change in the same file of the worktree.
+3. Go on with item 3 of step 3, with the same row numbers. "All", or "all except 4 and 7", in the request is
+   the answer for the numbered rows: do not ask for it again. It answers no single question. Ask each of
+   those as usual, with the exact text, the file, and the position, if its job wants them shown. A plain
+   "apply it" starts the run and confirms no row.
+4. Do steps 4 and 5. A change whose old text is gone, or whose evidence no longer holds, is left out and
+   named in the report.
+
+In a new session, run the skill again.
 
 ### Step 4: Apply, one job after the other
 
