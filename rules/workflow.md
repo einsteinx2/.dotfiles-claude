@@ -19,9 +19,12 @@ Finish each change that the user asks for with the two steps below.
        default branch (for example `origin/main`), also with `--first-parent`, plain `/cr --fix`
        is correct.
      - If it does not, the branch carries earlier work. Scope the review explicitly:
-       `/cr --fix — review only the last N commits, not the whole branch against main`.
+       `/cr --fix — review only the last N commits`.
        Without this scope, the reviewer reviews again each commit that is already on the
        branch.
+     - Say in the scope what to review. Do not add what to leave alone ("do not review the other
+       commits", "look only at these files"): the reviewer can then also skip the search for the
+       same bug in other places.
    - **Codex.** If the reviewer is Codex, run the `/cr-codex` flow in place of `/cr --fix`.
      In each other case, skip this item. The skill is not model-invocable: read the file
      `skills/cr-codex/SKILL.md` of the config folder and follow it. The config folder is
