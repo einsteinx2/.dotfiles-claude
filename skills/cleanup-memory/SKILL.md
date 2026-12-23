@@ -16,6 +16,9 @@ You do most of the work. The user confirms the judgement calls, because the user
 that the repository does not show. The backup of step 1 lets the user restore a memory that you
 deleted.
 
+After a compaction of the conversation, read `${CLAUDE_SKILL_DIR}/SKILL.md` again, and
+`promotions.md` in the same folder if you work on a promotion.
+
 Arguments: `$ARGUMENTS`
 
 - If the arguments name a directory, clean up that directory.
@@ -44,8 +47,12 @@ Arguments: `$ARGUMENTS`
 - Use read-only commands to verify a memory. Do not push, check out a branch, or commit.
 - Edit an instruction file only after the user approves the exact text. If the file is in a
   repository, leave the edit as an uncommitted change.
+- Before the first edit of an instruction file that git does not track, or that has an uncommitted
+  change, copy it into the backup directory. The backup of step 1 does not hold it.
+- Never write a personal preference into a repository that other people use. Resolve each symlink
+  first: a file in `~/.claude` can be in such a repository.
 - Do not write a hook and do not edit a `settings.json` file. Propose the hook and let the user
-  decide.
+  decide. Keep the memory until the hook exists.
 - If you are not sure about a memory, keep the memory and ask.
 
 ### All projects
@@ -117,7 +124,7 @@ and in the report.
 - **Rule or fact:** search the instruction files that apply to the project, and the code. If
   the repository now records the same thing, the memory is a duplicate. An instruction file counts
   only if each session that needs the rule loads that part of the file. A file with narrower
-  `paths` does not count, and neither does text after the cut (see "Promotions"). A project rules
+  `paths` does not count, and neither does text after the cut (see item 3 of `${CLAUDE_SKILL_DIR}/promotions.md`). A project rules
   file behind a symlink to a target outside the project counts only if it has no `paths` and the
   user approved external imports.
 - **Topic:** compare the memory with the other memories. Find the ones that overlap or disagree.
@@ -223,55 +230,8 @@ propose more merges.
 Memories are stored for each project, so a personal preference in a memory does not reach the
 other projects. Look for such preferences among the `feedback` and `user` memories.
 
-For each Promote, choose the target first:
-
-| Target | Use it for |
-| ------ | ---------- |
-| Global `~/.claude/CLAUDE.md` | A personal preference that applies to all projects. It names no file, tool, or convention of one project. |
-| Global rules file in `~/.claude/rules/` | The same kind of preference, if a rules file on that topic exists. |
-| Project `CLAUDE.md` | A rule or fact about this repository that each teammate needs. Choose the file of a subdirectory if the rule applies only there. |
-| Project rules file `.claude/rules/<topic>.md` | A rule for some files only. Give the files in the `paths:` frontmatter. |
-| `CLAUDE.local.md` in the project root | A rule that is personal and applies only to this project. |
-| Hook | A rule that must hold without exception, and that a program can check. |
-
-If `CLAUDE_CONFIG_DIR` is set, the global files are in that directory and not in `~/.claude`.
-
-If the project has an `AGENTS.md` and no `CLAUDE.md`, do not create a `CLAUDE.md` or a
-`CLAUDE.local.md`: by default, Claude Code then stops reading the `AGENTS.md`. Use a file in
-`.claude/rules/` instead. For a personal rule, name it `<topic>.local.md`.
-
-Then do these steps:
-
-1. Read the target file and the other instruction files that apply. If one of them already
-   states the rule and counts (see "Rule or fact" in step 3), the memory is a Delete with hard
-   evidence. Apply the Delete with the rules of the tier that fits it above. Stop the steps for
-   this memory.
-2. If the target file or a directory above it is a symlink, resolve it. The real path is the
-   target, and it can be in another repository. Name that repository in the proposal. If other
-   people use that repository, a personal preference does not go there. Choose a file outside it that
-   loads in the same projects, for example `~/.claude/rules/<topic>.local.md` for a preference for
-   all projects, and resolve its path too. If the target does not count (see "Rule or fact" in
-   step 3), choose another one or keep the memory.
-3. Shorten the memory to the rule and its reason. Each line has a cost in each session that loads
-   it. Write the text in the style of the target file, and choose the section that fits. Then run
-   `wc -m` on the target, and add the text of all its promotions. Claude Code cuts a file that loads
-   on demand after 40,000 characters in a session with a context window of 200K, so the sum stays
-   below that and below each size limit of the project. If the target has no room, choose another
-   file that loads in the same sessions.
-4. Show the exact text, the file, and the position. Ask the user to approve it. Group the
-   promotions in one `AskUserQuestion` call where possible.
-5. If the user approves, make the edit and delete the memory in this run.
-   - If git does not track the target file, or if the file has an uncommitted change, copy it into
-     `targets/` in the backup directory before the first edit. Keep the directory names of the file
-     in the copy, so that two files of the same name stay apart.
-   - If the target file is in a repository, leave the edit as an uncommitted change.
-   - If the target is a new `CLAUDE.local.md` or `<topic>.local.md` file in a repository, confirm
-     with `git check-ignore` that git ignores it. If git does not ignore it, tell the user.
-6. If the user rejects the promotion, keep the memory and add the line
-   `Reviewed <YYYY-MM-DD>: kept by the user`.
-
-For a hook target, do steps 1, 4, and 6 only: show what the hook checks and when it runs. Keep
-the memory in this run. A later run deletes the memory when the hook exists.
+For each Promote, read `${CLAUDE_SKILL_DIR}/promotions.md` and follow it. It says which file gets the
+rule, how to write the text and get it approved, and what to do with the memory after that.
 
 ### Step 6: Report
 

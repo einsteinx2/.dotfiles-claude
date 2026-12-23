@@ -69,8 +69,10 @@ same name, put the folder above `.claude` into the `<job>` of each. The prompt o
 - the absolute path of the `SKILL.md` of the job, what its placeholders stand for (see above), the scope of
   the run, the arguments for its column, and `--dry-run`. For a job that has no `--dry-run`: "find and
   propose, but change nothing";
-- for job 1: "Do also items 1 to 3 of "Promotions", but change nothing. Put each promotion into the single
-  questions, with the exact text, the file, and the position.";
+- for job 1: "Do also the promotions, but change nothing: read `promotions.md` beside the `SKILL.md` of the
+  job, choose the target of each one, and do items 1 to 3 of its steps (for a hook, only item 1). Put each
+  promotion into the single questions, with the exact text, the file, and the position. For a hook, give
+  what it checks and when it runs.";
 - the absolute path of the working directory, and for job 1 of the memory directory: an agent can have
   another one;
 - "Change no file, except your proposal file. You cannot ask the user: put each question into the
