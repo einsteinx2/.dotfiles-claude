@@ -49,7 +49,8 @@ The feature branch lives in another worktree, and the user works there at the sa
   `git -C <feature path> diff --no-renames --name-only <feature>..<topic branch>`. If a file is in
   both, stop and report it: the user must commit or move that work first. Say that the topic branch
   is rebased, but not landed.
-- Run `git -C <feature path> merge --ff-only <topic branch>`.
+- Run `git -C <feature path> merge --ff-only --no-overwrite-ignore <topic branch>`. Without the second
+  option, git replaces an ignored file of the feature worktree with no message.
 - If it fails, report the error and stop. Do not fall back to a merge commit or a force move.
 - Confirm with `git -C <feature path> log --oneline -1` that the feature branch tip equals the
   topic branch tip.
