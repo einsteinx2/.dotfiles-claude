@@ -776,7 +776,7 @@
       </div>
       <div class="card">
         <h3>empty-results.md</h3>
-        <p class="small">Before Claude says that something does not exist, it checks that the search worked, and it hides no errors.</p>
+        <p class="small">Before Claude says that something does not exist, it checks that the search worked, and it hides no errors. A hook reminds it.</p>
       </div>
       <div class="card">
         <h3>zsh.md</h3>
@@ -849,7 +849,7 @@
           <li>If you have an item with the same name, for example your own <code>/commit</code>, the script keeps your item and skips the item of this repo.</li>
           <li><code>--force</code> moves your item to <code>~/.claude/backups/dotfiles-claude/</code>, then links the item of this repo.</li>
           <li>It removes links to items that the repo no longer has.</li>
-          <li>It adds two hooks to <code>settings.json</code>, after a backup of the file. One refuses a file edit through a Bash command and names the tool to use. The other tells Claude when a <code>SKILL.md</code> gets too long. They need <code>python3</code> 3.8 or later.</li>
+          <li>It adds three hooks to <code>settings.json</code>, after a backup of the file. One refuses a file edit through a Bash command and names the tool to use. Another tells Claude when a <code>SKILL.md</code> gets too long. The third adds a note when a command found nothing but hid its errors. They need <code>python3</code> 3.8 or later.</li>
           <li>It uses <code>CLAUDE_CONFIG_DIR</code> if you set it.</li>
           <li>Keep the clone in place. The links and the hooks point into it.</li>
         </ul>

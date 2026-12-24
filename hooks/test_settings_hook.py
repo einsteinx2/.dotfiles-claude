@@ -196,6 +196,18 @@ class SecondHookTest(unittest.TestCase):
         self.assertEqual(state, 'removed')
         self.assertEqual(settings['hooks'], {'PostToolUse': [OTHER], 'PreToolUse': [ENTRY]})
 
+    def test_two_hooks_of_one_event_do_not_replace_each_other(self):
+        path = '/home/me/.dotfiles-claude/hooks/empty-result.py'
+        entry = {
+            'matcher': 'Bash',
+            'hooks': [{'type': 'command', 'command': 'python3 "%s"' % path, 'timeout': 10}],
+        }
+        settings, _ = apply({}, 'add', self.SIZE)
+        settings, state = apply(settings, 'add', path)
+        self.assertEqual((state, settings['hooks']), ('added', {'PostToolUse': [self.SIZE_ENTRY, entry]}))
+        settings, _ = apply(settings, 'remove', path)
+        self.assertEqual(settings['hooks'], {'PostToolUse': [self.SIZE_ENTRY]})
+
     def test_a_command_that_install_sh_cannot_write_stays(self):
         for command in (
             'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/bash-edit-guard.py"',

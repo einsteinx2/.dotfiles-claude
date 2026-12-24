@@ -3,7 +3,7 @@
 **Explainer:** [einsteinx2.github.io/.dotfiles-claude](https://einsteinx2.github.io/.dotfiles-claude/)
 shows how the workflow works and why.
 
-This repo holds user-level Claude Code files: skills, rules, agents, and two hooks. `install.sh`
+This repo holds user-level Claude Code files: skills, rules, agents, and three hooks. `install.sh`
 links each item into `~/.claude` and adds the hooks to `~/.claude/settings.json`. Your own
 `CLAUDE.md`, skills, rules, and agents stay in place. The repo also holds two skills for the
 Codex CLI, which you link yourself. See [The skills for Codex](#the-skills-for-codex).
@@ -40,7 +40,8 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
   skill after a compaction. A hook checks it. See
   [The hook for the size of a skill](#the-hook-for-the-size-of-a-skill).
 - `empty-results.md`: before Claude says that something does not exist, it checks that the search worked. It
-  hides no errors in such a command.
+  hides no errors in such a command. A hook reminds it. See
+  [The hook for empty results](#the-hook-for-empty-results).
 - `zsh.md`: shell rules for the Bash tool. They apply only if the Bash tool runs zsh.
 - `ios-simulators.md`: if [simslim](https://github.com/MobAI-App/simslim) is installed
   (`brew install mobai-app/tap/simslim`), Claude slims each Simulator device that an automated
@@ -464,6 +465,27 @@ python3 ~/.dotfiles-claude/hooks/skill-size.py ~/.claude/skills
 
 `install.sh` adds the hook to the `hooks.PostToolUse` list of `~/.claude/settings.json`, in the same way as
 the entry of the hook above.
+
+## The hook for empty results
+
+A command that failed with hidden errors looks like a search that found nothing. The hook
+`hooks/empty-result.py` runs after each Bash command. If the command found nothing and hid errors, the hook
+adds a note to the result: check that the command worked before you conclude anything from it.
+
+The hook only adds this note. It never blocks a command, and it never asks you. It knows these forms:
+
+| Command | What a failure looks like |
+|---------|---------------------------|
+| `git branch --list 'x*' 2>/dev/null \| head` | No output, and the exit code of `head` |
+| `ls missing 2>/dev/null \|\| true` | No output, and success |
+| `ls missing 2>/dev/null \|\| echo "not found"` | The text of the `echo` |
+| `ls missing 2>/dev/null \| wc -l` | `0` |
+| `make 2>&1 \| grep error` | No output: `grep` drops the message |
+
+It says nothing about a command that prints other output too, about a program that prints nothing when it
+works (`mkdir`, `grep -q`), and about a failure that Claude sees anyway, by its exit code.
+
+`install.sh` adds the hook to the `hooks.PostToolUse` list, as the hook above.
 
 ## What install.sh does
 

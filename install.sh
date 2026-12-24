@@ -230,7 +230,7 @@ set_hooks() {
   if [ -e "$CLAUDE_DIR/settings.json" ]; then
     backup="$BACKUP_DIR"
   fi
-  for name in bash-edit-guard skill-size; do
+  for name in bash-edit-guard skill-size empty-result; do
     if have_python3; then
       python3 "$REPO/hooks/settings-hook.py" "$action" "$CLAUDE_DIR/settings.json" \
         "$REPO/hooks/$name.py" "$backup" || hook_failed=1

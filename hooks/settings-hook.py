@@ -31,6 +31,12 @@ HOOKS = {
         'matcher': 'Edit|Write',
         'what': 'the hook for the size of a skill',
     },
+    'empty-result.py': {
+        'names': ('empty-result.py',),
+        'event': 'PostToolUse',
+        'matcher': 'Bash',
+        'what': 'the hook for empty results',
+    },
 }
 USAGE = 'usage: settings-hook.py add|remove <settings.json> <hook path> [<backup folder>]'
 
