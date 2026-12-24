@@ -21,7 +21,7 @@ code.
 `/cleanup-memory` moves rules from the memories into the instruction files. If the user wants
 both cleanups, `/cleanup-memory` runs first. `/cleanup-skills` cleans up the skills and the agents.
 `/cleanup-all` runs these three and the cleanup skills of the project that ask for it, but not
-`/cleanup-tests`.
+`/cleanup-tests` or `/speed-up-tests`.
 
 Arguments: `$ARGUMENTS`
 

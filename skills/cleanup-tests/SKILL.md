@@ -26,11 +26,12 @@ Arguments: `$ARGUMENTS`
   code has a bug or the expectation is wrong: find out which one, and report it.
 - **A mock is no defect.** The defect is an assertion that only repeats what the mock was told to answer.
 - Change only tests and test helpers. A change of the code under test is a proposal for the user.
-- This is no work on speed. Only replace a real sleep or a polling loop in a test that you rewrite anyway,
-  with a fake clock or a signal.
+- This is no work on speed: that is `/speed-up-tests`. Only replace a real sleep or a polling loop in a test
+  that you rewrite anyway, with a fake clock or a signal.
 - **Leave work that is not yours alone.** Do not edit a file that had uncommitted changes, or that git did
-  not track, before the run: git cannot restore it. `git status` hides an ignored file, so check a file with
-  `git ls-files --error-unmatch -- <path>` before its first edit. Put what you found there into the report.
+  not track, before the run: git cannot restore it. `git status` hides an ignored file, so check a file before
+  its first edit with `git --literal-pathspecs ls-files --error-unmatch -- <path>`. Put what you found there
+  into the report.
 - Put scripts, copies, and coverage files into the scratchpad or the temporary directory, not into the repo.
 - Commit only if the rules of the user or of the project ask for it. Limit the commit and its review to the
   changes of this run, also if a skill such as `/commit` takes all changes by default.

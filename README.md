@@ -59,6 +59,7 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 | `/cleanup-claude-rules` | Reviews and cleans the `CLAUDE.md` files and the rules files of the current repo, or the personal ones with `--global`. Removes stale text, duplicates, and conflicts, moves path-specific detail into path-scoped rules, splits a file that Claude Code cuts because of its size, and proposes plain wording for a rule that pushes an older model. |
 | `/cleanup-skills` | Reviews and cleans the skills and the agents of the current repo, or the personal ones with `--global`. Moves the detail of a skill that is too long into side files, and corrects stale pointers. The skill does the same as before. |
 | `/cleanup-tests` | Reviews and cleans the existing tests of one package or folder. It breaks the code on purpose to find the tests that do not notice, then fixes, merges, or deletes them. It asks before it removes a test of something critical, for example money, login, or privacy. `/cleanup-all` does not run it. |
+| `/speed-up-tests` | Makes one test suite finish sooner. It measures where the wait comes from, also from old CI runs, fixes one cause at a time, and measures again. It keeps a change only if it saves time and the tests still catch the same mistakes. `/cleanup-all` does not run it. |
 | `/cleanup-all` | Runs the cleanup skills for the memories, the instruction files, and the skills: parallel agents look, you answer one list of questions, and then the changes follow one job after the other. Covers the project and the personal files, or one of them with `--project` or `--personal`. You can also say "run my cleanup jobs". |
 | `/dotfiles-update` | Updates this repo and runs `install.sh`. |
 | `/dotfiles-models` | Sets the model and the effort of the subagents, with two or three questions on one screen, or at once from a sentence. If the Codex CLI is installed, it also turns reviews by Codex on or off. `show` prints the current setup, `undo` takes back the last change, and `reset` removes the setup. |
@@ -79,6 +80,8 @@ The items depend on each other:
 - `/cleanup-skills` reads `wording.md` of `/cleanup-claude-rules`.
 - `/cleanup-tests` reads the rule of the project for test cleanup, if there is one
   (`.claude/rules/test-cleanup.md`). The rule names the critical tests and the accepted patterns.
+- `/speed-up-tests` reads the rule of the project for test speed, if there is one
+  (`.claude/rules/test-speed.md`). The rule names the timing tools and the limits of the machine.
 - `/dotfiles-models` writes the role file from `examples/agent-roles.local.md`.
 
 ## Requirements
