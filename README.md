@@ -346,6 +346,12 @@ To run the tests of `skills/cr-apply/integrate-slices.sh`, the script that folds
 ~/.dotfiles-claude/scripts/tests/integrate-slices/run-tests.sh
 ```
 
+To run the tests of `update.sh`:
+
+```sh
+~/.dotfiles-claude/scripts/tests/update/run-tests.sh
+```
+
 ### The skills for Codex
 
 `codex/skills` holds the Codex versions of two Claude skills, also for use in a Codex session:

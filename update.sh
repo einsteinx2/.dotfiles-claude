@@ -151,8 +151,13 @@ die() {
 
 # Print one line for each skill, agent, or rule that the update adds, changes, or removes.
 summarize_items() {
-  local repo="$1" target="$2" path item kind name state
+  local repo="$1" target="$2" paths path item kind name state old new
   local seen=""
+
+  # A process substitution would hide a failure, and the summary would then say "(none)".
+  # For a rename, git would give only the new name. With core.quotePath, it puts a non-ASCII path in quotes.
+  paths="$(git -C "$repo" -c core.quotePath=false diff --name-only --no-renames HEAD "$target" -- skills agents rules)" ||
+    die "cannot list the changes up to $target."
 
   while IFS= read -r path; do
     case $path in
@@ -164,15 +169,18 @@ summarize_items() {
     case $seen in *"|$kind:$name|"*) continue ;; esac
     seen="$seen|$kind:$name|"
 
-    if ! git -C "$repo" cat-file -e "HEAD:$item" 2>/dev/null; then
+    # For a missing item, ls-tree prints nothing and succeeds.
+    old="$(git -C "$repo" ls-tree --name-only HEAD -- "$item")" || die "cannot look up $item."
+    new="$(git -C "$repo" ls-tree --name-only "$target" -- "$item")" || die "cannot look up $item."
+    if [ -z "$old" ]; then
       state=added
-    elif ! git -C "$repo" cat-file -e "$target:$item" 2>/dev/null; then
+    elif [ -z "$new" ]; then
       state=removed
     else
       state=changed
     fi
     printf '  %-8s %s %s\n' "$state" "$kind" "$name"
-  done < <(git -C "$repo" diff --name-only HEAD "$target" -- skills agents rules)
+  done <<<"$paths"
 
   [ -n "$seen" ] || echo "  (none)"
 }
