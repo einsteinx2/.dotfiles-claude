@@ -176,6 +176,122 @@ out=$(cd "$repo" && "$script" "$pushed" "$start" slice5 2>&1); rc=$?
 [[ $rc == 2 && $(git -C "$repo" rev-parse HEAD) == "$before" ]]
 check "an amend! commit on the branch exits 2 and changes nothing" $?
 
+# A failed git command must not look like an empty result.
+git -C "$repo" reset -q --hard HEAD~1
+before=$(git -C "$repo" rev-parse HEAD)
+out=$(cd "$repo" && "$script" "$pushed" "$start" no-such-branch 2>&1); rc=$?
+[[ $rc == 2 && $out == "not a branch: no-such-branch" ]]; check "a missing slice branch exits 2" $?
+git -C "$repo" tag only-a-tag "$start"
+out=$(cd "$repo" && "$script" "$pushed" "$start" only-a-tag 2>&1); rc=$?
+[[ $rc == 2 && $out == "not a branch: only-a-tag" ]]; check "a tag does not count as the slice branch" $?
+git -C "$repo" update-ref refs/tags/refs/heads/full-name "$start"
+for name in full-name work~1; do
+  out=$(cd "$repo" && "$script" "$pushed" "$start" "$name" 2>&1); rc=$?
+  [[ $rc == 2 && $out == "not a branch: $name" ]]; check "$name does not count as a slice branch" $?
+done
+git -C "$repo" switch -q -c slice6
+echo two >|"$repo/g.txt"
+g_target=$(git -C "$repo" rev-parse HEAD~3)
+git -C "$repo" commit -q -a --fixup="$g_target" -m "Fix g" -m "Fixup-Target: $g_target"
+git -C "$repo" switch -q work
+out=$(cd "$repo" && "$script" no-such-base "$before" slice6 2>&1); rc=$?
+[[ $rc == 2 && $out == "not a commit: no-such-base" && $(git -C "$repo" rev-parse HEAD) == "$before" ]]
+check "a missing rewrite base exits 2 and changes nothing" $?
+
+# A fake git and grep that fail for the commands that match $FAIL_CMD, from call number $FAIL_FROM on.
+mkdir -p "$base/bin"
+real_git=$(command -v git)
+real_grep=$(command -v grep)
+export real_git real_grep
+export calls=$base/calls
+cat >"$base/bin/git" <<'EOS'
+#!/usr/bin/env bash
+# Call each real program by its full path: through PATH, the fake would call itself without end.
+# shellcheck disable=SC2053
+if [[ $* == $FAIL_CMD ]]; then
+  echo call >>"$calls"
+  if [[ $("$real_grep" -c call "$calls") -ge $FAIL_FROM ]]; then
+    echo "fatal: fake failure" >&2
+    exit 128
+  fi
+fi
+real=real_${0##*/}
+exec "${!real}" "$@"
+EOS
+chmod +x "$base/bin/git"
+cp "$base/bin/git" "$base/bin/grep"
+run_failing() { # call number, pattern of the git command, slice branch
+  rm -f "$calls"
+  out=$(cd "$repo" && FAIL_FROM=$1 FAIL_CMD=$2 PATH="$base/bin:$PATH" "$script" "$pushed" "$before" "$3" 2>&1); rc=$?
+}
+run_failing 1 'log --format=%s *..HEAD' slice6
+[[ $rc == 2 && $(git -C "$repo" rev-parse HEAD) == "$before" ]]
+check "a failed search for fixup commits exits 2 and changes nothing" $?
+fails_unchanged() { # name, message, call number, pattern of the git command
+  run_failing "$3" "$4" slice6
+  [[ $rc == 1 && ${out##*$'\n'} == "FAILED $2: slice6"* && $(git -C "$repo" rev-parse HEAD) == "$before" ]]
+  check "$1 exits 1 and changes nothing" $?
+}
+fails_unchanged "a failed list of the slice commits" "commit list" 1 'rev-list --reverse *'
+fails_unchanged "a failed subject lookup" "commit lookup" 1 'log -1 --format=%s *'
+fails_unchanged "a failed body lookup" "commit lookup" 1 'log -1 --format=%b*'
+fails_unchanged "a failed trailer lookup" "commit lookup" 1 '*trailers:key=Fixup-Target*'
+fails_unchanged "a failed target lookup" "target lookup" 2 'log --format=%s *..HEAD'
+fails_unchanged "a failed target object lookup" "target lookup" 1 'cat-file *'
+fails_unchanged "a failed ancestor lookup" "target lookup" 1 'merge-base --is-ancestor *'
+
+# A conflict in a binary file leaves the version of the branch in the working tree.
+git -C "$repo" switch -q -c slice7
+printf 'a\0one' >"$repo/bin"
+git -C "$repo" add bin
+git -C "$repo" commit -q -m "add bin"
+git -C "$repo" switch -q work
+printf 'a\0two' >"$repo/bin"
+git -C "$repo" add bin
+git -C "$repo" commit -q -m "add other bin"
+picked_on=$(git -C "$repo" rev-parse HEAD)
+run_failing 1 'ls-files --unmerged' slice7
+[[ $rc == 1 && ${out##*$'\n'} == "FAILED cherry-pick: slice7 "*" add bin" && $(git -C "$repo" rev-parse HEAD) == "$picked_on" ]] &&
+  ! git -C "$repo" rev-parse -q --verify CHERRY_PICK_HEAD >/dev/null
+check "a failed conflict lookup does not drop the commit" $?
+git -C "$repo" cherry-pick --abort 2>/dev/null
+git -C "$repo" reset -q --hard "$before"
+
+# The second lookup of HEAD comes after the fold.
+run_failing 2 'rev-parse HEAD' slice6
+[[ $rc == 1 && ${out##*$'\n'} == "FAILED HEAD lookup: slice6 "* ]]; check "a failed HEAD lookup reports no fold" $?
+git -C "$repo" reset -q --hard "$before"
+out=$(cd "$repo" && "$script" "$pushed" "$before" slice6 2>&1); rc=$?
+[[ $rc == 0 && $out == "folded: Fix g (into: feat)" ]]; check "slice 6 folds when git works" $?
+
+# A failure after the cherry-pick: the last line tells the caller that the commit is on the branch.
+git -C "$repo" reset -q --hard "$before"
+leaves_fixup() { # name, message, slice branch
+  [[ $rc == 1 && ${out##*$'\n'} == "FAILED $2: $3 "* && $(git -C "$repo" log -1 --format=%s) == fixup!* ]] &&
+    [[ $(git -C "$repo" rev-parse HEAD~1) == "$before" ]]
+  check "$1" $?
+  git -C "$repo" reset -q --hard "$before"
+}
+printf '#!/bin/sh\necho "no rebase here" >&2\nexit 1\n' >"$repo/.git/hooks/pre-rebase"
+chmod +x "$repo/.git/hooks/pre-rebase"
+out=$(cd "$repo" && "$script" "$pushed" "$before" slice6 2>&1); rc=$?
+[[ $out == *"no rebase here"* ]]; check "a refused rebase shows its error" $?
+leaves_fixup "a refused rebase is not a fold conflict" rebase slice6
+rm "$repo/.git/hooks/pre-rebase"
+git -C "$repo" switch -q -c slice8
+echo four >|"$repo/s.txt"
+git -C "$repo" commit -q -a --fixup="$pushed" -m "Fix s" -m "Fixup-Target: $pushed"
+git -C "$repo" switch -q work
+run_failing 1 'commit --amend *' slice8
+leaves_fixup "a failed amend is reported" "message change" slice8
+run_failing 1 '-vE *Fixup-Target*' slice8
+leaves_fixup "a failed trailer filter is reported" "message change" slice8
+
+git -C "$repo" commit -q --allow-empty -m "fixup! same"
+run_failing 1 '-?E ^(fixup|amend*' slice6
+[[ $rc == 2 && $(git -C "$repo" log -1 --format=%s) == "fixup! same" ]]
+check "a failed grep does not hide a fixup on the branch" $?
+
 out=$("$script" one two 2>&1); rc=$?
 [[ $rc == 2 ]]; check "too few arguments exit 2" $?
 

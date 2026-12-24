@@ -49,14 +49,23 @@ work in their own slots at the same time, and the integration does not touch the
    An `on-top(no fold target)` commit whose target is older than `<REWRITE_BASE>` stays on top.
    Keep a commit on top only for the reasons of that rule, or if the resolution would change the
    meaning of a later commit.
-3. If the script exits 1, a cherry-pick failed. The commits before the failed commit stay
-   integrated. Set the slice to `failed(w<K>, <reason>)`, retire the slot, and go to step 5.
-   If it exits 2, it changed nothing: the branch holds a `fixup!`, `amend!`, or `squash!`
-   commit after `<REWRITE_BASE>`. Fold that commit or turn it into a normal commit, then run the
-   script again.
+3. If the script exits 1, a cherry-pick or a git command failed. The commits before the failed
+   commit stay integrated. After `FAILED HEAD lookup`, `FAILED rebase`, or `FAILED message
+   change`, the branch also holds the failed commit: if it is still a `fixup!` commit, fold it or turn it into a normal
+   commit. Set the slice to `failed(w<K>, <reason>)`, retire the slot, and go to step 5. If it
+   exits 2, it changed nothing, and its message gives the reason:
+   - The branch holds a `fixup!`, `amend!`, or `squash!` commit after `<REWRITE_BASE>`: fold that
+     commit or turn it into a normal commit, then run the script again.
+   - `not a commit` or `not a branch`: correct the argument, then run the script again. If the
+     slice branch does not exist, set the slice to `failed(w<K>, no slice branch)`, retire the slot,
+     and go to step 5.
+   - `cannot read the commits after`: git failed, and its error is in the output. Integrate no
+     slice before `git log <REWRITE_BASE>..HEAD` works again. If you cannot repair it, handle it
+     as a failed branch check (step 4).
 4. Verify the branch:
    - `git status --porcelain` shows only untracked files.
-   - `git log --format=%s <REWRITE_BASE>..HEAD | grep -cE '^(fixup|amend|squash)!'` prints `0`.
+   - `subjects=$(git log --format=%s <REWRITE_BASE>..HEAD) && grep -cE '^(fixup|amend|squash)!' <<<"$subjects"`
+     prints `0`. If git fails, it prints an error and no number.
      A pushed `fixup!` commit before `<REWRITE_BASE>` stays as it is.
    - Each finding ID of the slice has a `- **Status:**` line in the report. If a line is
      missing, add it from the final message of the agent.

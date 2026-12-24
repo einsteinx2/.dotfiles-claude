@@ -22,7 +22,8 @@
    "Batch check".
 5. Verify the branch state:
    - `git status --porcelain` shows only untracked files.
-   - `git log --format=%s <REWRITE_BASE>..HEAD | grep -cE '^(fixup|amend|squash)!'` prints `0`.
+   - `subjects=$(git log --format=%s <REWRITE_BASE>..HEAD) && grep -cE '^(fixup|amend|squash)!' <<<"$subjects"`
+     prints `0`. If git fails, it prints an error and no number.
    - `git rev-list --count <MERGE_BASE>..HEAD` grew only by the normal commits that the agents
      and you kept, each with its reason.
    - Each finding ID of each `done` slice has a `- **Status:**` line in the report.

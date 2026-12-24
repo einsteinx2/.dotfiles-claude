@@ -91,11 +91,13 @@ Skip this step if no comment needs a change.
         that starts with the target subject. If another commit of that range has such a subject,
         run `git commit -m "fixup! <full sha>"` instead: autosquash matches a full SHA exactly.
         Get the full SHA with `git rev-parse <sha>`.
-     3. Run `git -c rebase.updateRefs=false rebase --autosquash $(git merge-base origin/<base> HEAD)`.
-        Git 2.44 and later apply `--autosquash` without `-i`. Without the option, the setting
-        `rebase.updateRefs` of the user moves the backup branch too. After the rebase, check
-        that `git rev-parse <backup branch>` prints the SHA that HEAD had before the fixups, and
-        that `git log --format=%s origin/<base>..HEAD | grep -c '^fixup!'` prints `0`.
+     3. Run `git merge-base origin/<base> HEAD`. If it prints no SHA, stop and tell the user. Then
+        run `git -c rebase.updateRefs=false rebase --autosquash <that sha>`. Git 2.44 and later
+        apply `--autosquash` without `-i`. Without the option, the setting `rebase.updateRefs` of
+        the user moves the backup branch too. After the rebase, check that
+        `git rev-parse <backup branch>` prints the SHA that HEAD had before the fixups, and that
+        `subjects=$(git log --format=%s origin/<base>..HEAD) && grep -c '^fixup!' <<<"$subjects"`
+        prints `0`. If git fails, it prints an error and no number.
      4. If a fix makes a commit message wrong, update that message.
    - **A branch with commits from someone else, or with a merge commit**
      (`git rev-list --merges origin/<base>..HEAD` prints a SHA): add new commits with the

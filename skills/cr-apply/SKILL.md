@@ -64,9 +64,10 @@ Arguments: `$ARGUMENTS`
 - Refuse if `git rev-list --merges <MERGE_BASE>..HEAD` prints a line. The autosquash rebase
   that folds each fixup would flatten the merge commits of the branch. Tell the user to rebase
   the branch onto its base branch first.
-- Refuse if `git log --format=%s <REWRITE_BASE>..HEAD | grep -cE '^(fixup|amend|squash)!'` does
-  not print `0`. Each autosquash of this run would also move that commit, maybe into the wrong
-  commit. Tell the user to fold or reword it first. `integrate-slices.sh` makes the same check.
+- Refuse if `subjects=$(git log --format=%s <REWRITE_BASE>..HEAD) && grep -cE '^(fixup|amend|squash)!' <<<"$subjects"`
+  does not print `0`. If it prints another number, each autosquash of this run would also move
+  such a commit, maybe into the wrong commit. Tell the user to fold or reword it first.
+  `integrate-slices.sh` makes the same check. If it prints an error, git failed: give it to the user.
 
 ### Phase 0: backup and slice plan
 
