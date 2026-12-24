@@ -311,6 +311,17 @@ out=$(FAKE_PR_BASE="batch" "$script" "$repo" 2>&1); rc=$?
 grep -qF -- '- Base: `origin/batch`' "$TMPDIR/last-prompt" && ! grep -q 'three$' "$TMPDIR/last-prompt"; check "the base of the pull request wins" $?
 out=$(FAKE_PR_BASE="not-fetched" "$script" "$repo" 2>&1); rc=$?
 [[ $rc == 2 ]] && grep -q 'base not-fetched is not fetched' <<<"$out"; check "a pull request base that is not fetched exits 2" $?
+rm -f "$TMPDIR/last-prompt"
+out=$(FAKE_GH_ERROR="error connecting to api.github.com" "$script" "$repo" 2>&1); rc=$?
+[[ $rc == 2 && ! -e $TMPDIR/last-prompt ]] && grep -q 'pass --base <ref>' <<<"$out" &&
+  grep -q '^error connecting to api.github.com$' <<<"$out"; check "a failed search for the pull request exits 2" $?
+out=$(FAKE_GH_ERROR="none of the git remotes configured for this repository point to a known GitHub host." "$script" "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -qF -- '- Base: `origin/main`' "$TMPDIR/last-prompt"; check "a repository on another host uses the default base" $?
+rm -f "$TMPDIR/last-prompt"
+out=$(FAKE_GH_ERROR="none of the git remotes configured for this repository correspond to the GH_HOST environment variable. Try adding a matching remote or unsetting the variable." "$script" "$repo" 2>&1); rc=$?
+[[ $rc == 2 && ! -e $TMPDIR/last-prompt ]] && grep -q 'GH_HOST' <<<"$out"; check "a wrong GH_HOST exits 2" $?
+out=$(FAKE_PR_BASE="batch" bash -C "$script" "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -qF -- '- Base: `origin/batch`' "$TMPDIR/last-prompt"; check "noclobber does not stop the search for the pull request" $?
 # Round 2 passes the commit before the fixes to --diff. An amend can have rewritten it.
 before_fixes=$(git -C "$repo" rev-parse HEAD)
 echo fixed >>"$repo/a.txt"
@@ -322,16 +333,21 @@ git -C "$repo" checkout -q -- a.txt
   grep -qF 'not part of this review' "$TMPDIR/last-prompt" && grep -q 'four fixed$' "$TMPDIR/last-prompt" && ! grep -q 'three$' "$TMPDIR/last-prompt" &&
   grep -qF "from the user: Round 2: git diff $before_fixes HEAD" "$TMPDIR/last-prompt"; check "--diff with a commit that an amend rewrote" $?
 git -C "$repo" switch -q --detach topic
-out=$("$script" "$repo" 2>&1); rc=$?
+out=$(FAKE_GH_ERROR="could not determine current branch" "$script" "$repo" 2>&1); rc=$?
 [[ $rc == 0 ]] && grep -qF -- '- Base: `origin/main`' "$TMPDIR/last-prompt"; check "default base with a detached HEAD" $?
 git -C "$repo" switch -q topic
 git -C "$repo" remote remove origin
 out=$(FAKE_PR_BASE="batch" "$script" "$repo" 2>&1); rc=$?
 [[ $rc == 0 ]] && grep -qF -- '- Base: `batch`' "$TMPDIR/last-prompt"; check "a local pull request base without origin" $?
-# The system path has no gh on macOS, and its bash is 3.2.
+# The programs of the system without its gh. On macOS, this bash is 3.2.
 mkdir "$base/no-gh"
 ln -s "$tests_dir/bin/codex" "$base/no-gh/codex"
-out=$(PATH="$base/no-gh:/usr/bin:/bin" "$script" "$repo" 2>&1); rc=$?
+# /bin can be a link to /usr/bin: then each name of /bin is there already.
+ln -s /usr/bin/* "$base/no-gh/" 2>/dev/null
+ln -s /bin/* "$base/no-gh/" 2>/dev/null
+rm -f "$base/no-gh/gh"
+! PATH=$base/no-gh command -v gh >/dev/null; check "the test path has no gh" $?
+out=$(PATH="$base/no-gh" "$script" "$repo" 2>&1); rc=$?
 [[ $rc == 0 ]] && grep -qF -- '- Base: `main`' "$TMPDIR/last-prompt"; check "default base with no gh and no remote" $?
 git -C "$repo" switch -q main
 

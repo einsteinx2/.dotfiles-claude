@@ -31,7 +31,8 @@
 # only if the branch changed or HEAD is detached, for example after a failed rebase.
 # Exit 1: Codex failed or wrote no valid report. The log file holds the transcript.
 # Exit 2: bad arguments, no codex, no Codex skill, no git repository, no base, a pull request
-# base that is not fetched, or staged changes in a --fix run that leaves them out of the review.
+# base that is not fetched, a failed search for the pull request (for example no network or no
+# login of gh), or staged changes in a --fix run that leaves them out of the review.
 
 # The backticks in the printf formats are Markdown, not command substitution.
 # shellcheck disable=SC2016
@@ -173,10 +174,28 @@ is_before_root() { # ref
 before_root=""
 if [[ -z $base_ref ]]; then
   # The upstream of the branch is no base: after a push, the branch has no commits ahead of it.
+  # A detached HEAD has no pull request.
   pr_base=""
-  if command -v gh >/dev/null 2>&1; then
+  if [[ $branch != HEAD ]] && command -v gh >/dev/null 2>&1; then
+    gh_log=$(mktemp "${TMPDIR:-/tmp}/codex-review-gh.XXXXXX")
+    gh_status=0
     pr_base=$(cd "$root" && gh pr view --json baseRefName,state \
-      --jq 'select(.state == "OPEN") | .baseRefName' 2>/dev/null </dev/null) || pr_base=""
+      --jq 'select(.state == "OPEN") | .baseRefName' 2>|"$gh_log" </dev/null) || gh_status=$?
+    gh_error=$(<"$gh_log")
+    rm -f "$gh_log"
+    if [[ $gh_status -ne 0 ]]; then
+      # gh has no exit code of its own for "no pull request", so only the message tells.
+      case $gh_error in
+        # A GH_HOST that matches no remote gives "none of the git remotes ... correspond to": that is
+        # an error of the setup, not a repository on another host.
+        *"pull requests found"* | *"no git remotes found"* | *"none of the git remotes"*"point to a known GitHub host"*) pr_base="" ;;
+        *)
+          echo "cannot find out if the branch has a pull request, so the base is not known: pass --base <ref>. gh pr view failed (exit $gh_status):
+$gh_error" >&2
+          exit 2
+          ;;
+      esac
+    fi
   fi
   refs=(origin/HEAD origin/main origin/master main master)
   if [[ -n $pr_base ]]; then

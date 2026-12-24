@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 # Fake gh for the tests of codex-review.sh. Answers `gh pr view` with the base branch in
-# $FAKE_PR_BASE. Without it, there is no pull request: exit 1.
-[[ -n ${FAKE_PR_BASE:-} ]] || exit 1
+# $FAKE_PR_BASE. Without it, there is no pull request: exit 1 with the message of gh.
+# FAKE_GH_ERROR=<text>: print this error and exit 1.
+if [[ -n ${FAKE_GH_ERROR:-} || -z ${FAKE_PR_BASE:-} ]]; then
+  echo "${FAKE_GH_ERROR:-no pull requests found for branch \"topic\"}" >&2
+  exit 1
+fi
 echo "$FAKE_PR_BASE"
