@@ -19,8 +19,9 @@ that the repository does not show. Change instruction files only. Do not change 
 code.
 
 `/cleanup-memory` moves rules from the memories into the instruction files. If the user wants
-both cleanups, `/cleanup-memory` runs first. `/cleanup-skills` cleans up the skills and the agents, and
-`/cleanup-all` runs all the cleanups.
+both cleanups, `/cleanup-memory` runs first. `/cleanup-skills` cleans up the skills and the agents.
+`/cleanup-all` runs these three and the cleanup skills of the project that ask for it, but not
+`/cleanup-tests`.
 
 Arguments: `$ARGUMENTS`
 
