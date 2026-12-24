@@ -10,7 +10,7 @@ You are performing a **single-pass code review** in this isolated context.
 The prompt gives you two things:
 
 - The arguments of the `/cr` call, verbatim: `--fix` if present, and any scope text.
-- The absolute path of the checkout. Run every read, every edit, and every git command in that checkout.
+- The absolute path of the checkout. Run every read, every edit, and every git command in that checkout. The one exception: a temporary copy of the project that only proves a test, as the rule `new-tests.md` says.
 
 ### CRITICAL RULES (must obey)
 - Do **not** spawn any sub-agents, parallel agents, finder angles, background agents, or nested agents of any kind. A long command in the background is no agent: it is permitted.
@@ -42,6 +42,8 @@ Ignore pure style nits unless they are clearly harmful.
 
 Look for the same bug outside the diff. For each bug or risk that you find in the diff, and for each bug that the diff fixes, search the rest of the repository for the same pattern: the same API misuse, race, stale name, or wrong assumption. Treat each match as a finding of this review, under the rules below.
 
+Check each test that the diff adds or changes: would it fail if the code broke? Report a test that cannot fail, that asserts only what its own mock was told to answer, that does not check what its name says, or that never reaches its case. Also report a bug fix with no test that fails without the fix, if such a test is practical. Name in the finding a change of the code that the test does not notice. A mock alone is no finding, and a wish for more tests is none.
+
 ### Depth
 Default to high thoroughness: read the code around each change and its callers, and check the edge cases. If the arguments ask for another depth (low / medium / high / etc.), use that depth.
 
@@ -55,7 +57,7 @@ Apply no fix, and do not change a file or the git state. Put each finding under 
 - Never amend a pushed commit, inside or outside the scope of the review. A commit is pushed if `git branch -r --contains <sha>` prints a line. Put the fix for a pushed commit in a new commit on top of the branch. The one exception: the instructions of the project permit an amend of a pushed commit of an open pull request. Then you can amend a commit that is only in that pull request, never one that its base branch holds.
 - Keep the uncommitted work of the user. Do not put it in a fix commit or an amend: check `git diff --cached --ignore-submodules=none` before each commit, because a plain `git commit` takes each staged change. If a fix changes code that is not committed yet, leave the fix uncommitted too.
 - Verify each fix with the relevant test, build, or check. Add a regression test for a confirmed bug where it fits.
-- Run only the tests of the code that you fix, one time for each fix. Run a test again only when a later fix can affect it. Run no full test suite: the main session does that after your report. Run a command of more than about 30 seconds in the background, go on with the next finding, and read each result before your report.
+- Run only the tests of the code that you fix, one time for each fix. Run a test again only when a later fix can affect it. The runs that prove a new or changed test (once on the correct code, and once for each deliberate break) do not count for this limit. Run no full test suite: the main session does that after your report. Run a command of more than about 30 seconds in the background, go on with the next finding, and read each result before your report.
 
 #### Fix bar (must obey)
 Fix every finding you are confident is real. Leave a finding unfixed only for one of these two reasons:

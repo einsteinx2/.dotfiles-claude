@@ -749,7 +749,7 @@
 <section id="rules" data-label="Rules">
   <div class="wrap">
     <p class="src">rules/</p>
-    <h2>Eight rules load in every session.</h2>
+    <h2>Nine rules load in every session.</h2>
     <p class="why">Claude Code loads each file in <code>~/.claude/rules/</code> in every project. They add to your own <code>CLAUDE.md</code>. They do not replace it.</p>
     <div class="grid g3">
       <div class="card">
@@ -785,6 +785,10 @@
       <div class="card">
         <h3>ui-text.md</h3>
         <p class="small">No explanations in the interface of an app. Labels, titles, and button names carry the meaning.</p>
+      </div>
+      <div class="card">
+        <h3>new-tests.md</h3>
+        <p class="small">For each new or changed test, Claude breaks a copy of the code on purpose in one or two ways, and checks that the test fails. A slow test gets one break, and only if it is new.</p>
       </div>
       <div class="card">
         <h3>ios-simulators.md</h3>

@@ -32,6 +32,7 @@ Rules for each review agent (put them in each agent prompt):
 - Do not start another agent, and do not run a review skill. If an area needs its own review, name it in the final message. The orchestrator decides.
 - Read the code around the diff too: callers, dependencies, tests, and contracts.
 - Look for the same bug outside the diff. For each bug or risk that you find in the diff, and for each bug that the diff fixes, search the rest of the repository for the same pattern: the same API misuse, race, stale name, or wrong assumption. Report each match as a finding. A narrower scope limits the changes that you review, not this search.
+- Check each test that the diff adds or changes: would it fail if the code broke? Report a test that cannot fail, that asserts only what its own mock was told to answer, that does not check what its name says, or that never reaches its case. Also report a bug fix with no test that fails without the fix, if such a test is practical. Name in the finding a change of the code that the test does not notice. A mock alone is no finding, and a wish for more tests is none.
 - Return every finding in full, also each minor, low-confidence, and informational one. Do not limit the count, and do not summarize. If you found nothing, say so and name what you examined.
 
 Only the main session writes the report and applies fixes, after all review agents finish.

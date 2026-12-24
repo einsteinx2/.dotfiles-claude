@@ -29,6 +29,8 @@ Ignore pure style nits unless they are clearly harmful.
 
 Look for the same bug outside the diff. For each bug or risk that you find in the diff, and for each bug that the diff fixes, search the rest of the repository for the same pattern: the same API misuse, race, stale name, or wrong assumption. Treat each match as a finding of this review, under the rules below.
 
+Check each test that the diff adds or changes: would it fail if the code broke? Report a test that cannot fail, that asserts only what its own mock was told to answer, that does not check what its name says, or that never reaches its case. Also report a bug fix with no test that fails without the fix, if such a test is practical. Name in the finding a change of the code that the test does not notice. A mock alone is no finding, and a wish for more tests is none.
+
 ### Depth
 Default to high thoroughness: read the code around each change and its callers, and check the edge cases. If the arguments ask for another depth (low / medium / high / etc.), use that depth.
 

@@ -15,7 +15,8 @@ The prompt gives you three things:
   the sections "Fixes applied", "Confirmed correct", "Decisions made", "Deliberately not fixed",
   "Notes", and "Verification".
 - The absolute path of the checkout. Run every read, every edit, and every git command in that
-  checkout.
+  checkout. The one exception: a temporary copy of the project that only proves a test, as the rule
+  `new-tests.md` says.
 - The scope of the review: the base ref and any scope text, for example "Round 2".
 
 The "Main session" lines at the end of the report of Codex are not for you. Ignore them.
@@ -51,7 +52,7 @@ A command that breaks these rules stops the work with a permission prompt. The e
 - Never amend a pushed commit, inside or outside the scope of the review. A commit is pushed if `git branch -r --contains <sha>` prints a line. Put the fix for a pushed commit in a new commit on top of the branch. The one exception: the instructions of the project permit an amend of a pushed commit of an open pull request. Then you can amend a commit that is only in that pull request, never one that its base branch holds.
 - Keep the uncommitted work of the user. Do not put it in a fix commit or an amend. If a fix changes code that is not committed yet, leave the fix uncommitted too.
 - Verify each fix with the relevant test, build, or check. Add a regression test for a confirmed bug where it fits.
-- Run only the tests of the code that you fix, one time for each fix. Run a test again only when a later fix can affect it. Run no full test suite: the main session does that after your report. Run a command of more than about 30 seconds in the background, go on with the next finding, and read each result before your report.
+- Run only the tests of the code that you fix, one time for each fix. Run a test again only when a later fix can affect it. The runs that prove a new or changed test (once on the correct code, and once for each deliberate break) do not count for this limit. Run no full test suite: the main session does that after your report. Run a command of more than about 30 seconds in the background, go on with the next finding, and read each result before your report.
 
 #### Fix bar (must obey)
 Fix every finding you are confident is real. Leave a finding unfixed only for one of these two reasons:

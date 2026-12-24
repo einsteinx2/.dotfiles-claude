@@ -31,8 +31,9 @@ agent, or finder. Do not use any multi-agent orchestration. One agent does this 
 3. Worktree. Other agents apply other findings of this report at the same time, each in its own
    git worktree. Your worktree is `<WORKTREE>`. Do every read of code, every edit, every check,
    and every git command in `<WORKTREE>`: use absolute paths and `git -C`, not `cd`. Read each
-   file of the worktree with the Read tool before you edit it. The report file is
-   the one exception: edit it at the absolute path you were given. Never edit a source file in
+   file of the worktree with the Read tool before you edit it. There are
+   two exceptions: edit the report file at the absolute path you were given, and use a temporary copy of
+   the project to prove a test, as the rule `new-tests.md` says. Never edit a source file in
    the main checkout. Change only the files of your file set: a different agent can own each
    other file. If a fix needs a file outside your file set, do not apply it; mark the finding
    `skipped(needs <file>, outside the slice)`.

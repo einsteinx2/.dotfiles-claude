@@ -27,6 +27,11 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
   words, with no invented names, and with new technical terms explained.
 - `ui-text.md`: Claude writes no explanations into the interface of an app. Labels, titles, and
   button names carry the meaning.
+- `new-tests.md`: Claude proves each test that it adds or changes: it breaks the code on purpose in one or
+  two ways, in an overlay or a copy of the project, and checks that the test fails. A slow test, for
+  example a browser test, gets this proof only if it is new, with one break. For a bug fix, the new test
+  must fail without the fix. The reviewers look for tests that cannot fail. `/cleanup-tests` does the same
+  work for the tests that you already have.
 - `bash-tool.md`: Claude changes and reads files with its file tools, not with a script or
   `sed` in a Bash command. Each Bash command runs one program on literal absolute paths. Such
   commands pass the permission check with no prompt. See
