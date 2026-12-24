@@ -3,6 +3,7 @@
 # prompt starts with `$cr `, else a cr-deep report), its PID to
 # $TMPDIR/codex.pid, and the prompt to $TMPDIR/last-prompt.
 # FAKE_TOUCH=<path>: also write this file, to trigger the guard.
+# FAKE_RUN=<command>: also run this shell command in the repository, to trigger the guard.
 # FAKE_SWITCH=1: also create and check out a new branch at HEAD, to trigger the guard.
 # FAKE_COMMIT=1: also add an empty commit on the branch, as a fix of --fix does.
 # FAKE_FAIL=1: exit 1 and write no report.
@@ -39,6 +40,9 @@ if [[ -n ${FAKE_FAIL:-} ]]; then
 fi
 if [[ -n ${FAKE_TOUCH:-} ]]; then
   echo changed >>"$dir/$FAKE_TOUCH"
+fi
+if [[ -n ${FAKE_RUN:-} ]]; then
+  (cd "$dir" && eval "$FAKE_RUN") || exit 1
 fi
 if [[ -n ${FAKE_COMMIT:-} ]]; then
   git -C "$dir" -c user.name=t -c user.email=t@t commit -q --allow-empty -m fake-fix

@@ -69,8 +69,8 @@ Arguments: `$ARGUMENTS`
    `--fix` needs another sandbox, the script says so: give its text to the user, and do not
    change the setup. With `--fix`, Codex can have committed fixes before it failed: also run
    `git status` and `git log --oneline -10`.
-7. If the script prints a `warning:` line, Codex changed the checkout in a report-only run, or
-   left the branch in a `--fix` run. Run `git status` and `git reflog -5`, and put the result
+7. If the script prints a `warning:` line, Codex changed the checkout in a report-only run, left
+   the branch in a `--fix` run, or the script could not check the working tree. Run `git status` and `git reflog -5`, and put the result
    first in the final message. Do not undo the change on your own, and start no fix agent.
 8. If the script succeeds, it ends with the lines `report:`, `log:`, `session:`, `model:`,
    `effort:`, and `resume:`. Note the path of the `report:` line.

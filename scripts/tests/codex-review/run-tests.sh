@@ -157,7 +157,102 @@ rm -f "$repo/new.txt"
 echo one >"$repo/u.txt"
 out=$(FAKE_TOUCH=u.txt "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
 grep -q '^warning:' <<<"$out"; check "warning on a changed untracked file" $?
+
+# git hash-object cannot read these paths. They come before u.txt in the list of git.
+ln -s missing "$repo/b-link"
+git init -q "$repo/c-nested"
+git -C "$repo/c-nested" -c user.name=t -c user.email=t@t commit -q --allow-empty -m nested
+out=$("$script" --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && ! grep -q '^warning:' <<<"$out"; check "no warning for an unchanged link and nested repository" $?
+out=$(FAKE_TOUCH=u.txt "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
+grep -q '^warning: Codex changed the checkout (the working tree changed)' <<<"$out"
+check "warning on a changed untracked file after a path that git cannot hash" $?
+rm -rf "$repo/b-link" "$repo/c-nested"
+
+# Two snapshots that fail in the same way are equal.
+mkdir -p "$base/failing-git"
+real_git=$(command -v git)
+export real_git
+cat >"$base/failing-git/git" <<'EOS'
+#!/usr/bin/env bash
+[[ " $* " != *" hash-object "* ]] || exit 128
+exec "$real_git" "$@"
+EOS
+chmod +x "$base/failing-git/git"
+out=$(PATH="$base/failing-git:$PATH" FAKE_TOUCH=u.txt "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -q '^warning: the script could not read the full working tree' <<<"$out"; check "warning when the snapshot fails" $?
 rm -f "$repo/u.txt"
+# The two failures below hide the change that the fake codex makes.
+cat >|"$base/failing-git/git" <<'EOS'
+#!/usr/bin/env bash
+[[ "$*" != *"/c-nested/ rev-parse --verify --quiet HEAD" ]] || exit 128
+exec "$real_git" "$@"
+EOS
+git init -q "$repo/c-nested"
+git -C "$repo/c-nested" -c user.name=t -c user.email=t@t commit -q --allow-empty -m nested
+out=$(PATH="$base/failing-git:$PATH" FAKE_RUN='git -C c-nested -c user.name=t -c user.email=t@t commit -q --allow-empty -m two' "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -q '^warning: the script could not read the full working tree' <<<"$out"; check "warning when HEAD of a nested repository is not readable" $?
+rm -rf "$repo/c-nested"
+mkdir -p "$base/failing-readlink"
+printf '#!/bin/sh\nexit 1\n' >"$base/failing-readlink/readlink"
+chmod +x "$base/failing-readlink/readlink"
+ln -s one "$repo/b-link"
+out=$(PATH="$base/failing-readlink:$PATH" FAKE_RUN='ln -sfn two b-link' "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -q '^warning: the script could not read the full working tree' <<<"$out"; check "warning when a link is not readable" $?
+rm -f "$repo/b-link"
+
+# Changes that the status of git does not show: each one is in a new folder or a nested repository.
+mkdir "$repo/sub"
+printf 'one\r\n' >"$repo/sub/a"
+ln -s a "$repo/sub/link"
+git init -q "$repo/sub/nested"
+git -C "$repo/sub/nested" -c user.name=t -c user.email=t@t commit -q --allow-empty -m nested
+git init -q "$repo/sub/no-commit"
+echo one >"$repo/sub/nested/n"
+echo one >"$repo/sub/no-commit/n"
+git -C "$repo" config core.autocrlf true
+out=$("$script" --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && ! grep -q '^warning:' <<<"$out"; check "no warning for an unchanged new folder" $?
+warns_after() { # name, command of the fake codex
+  out=$(FAKE_RUN=$2 "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
+  [[ $rc == 0 ]] && grep -q '^warning: Codex changed the checkout (the working tree changed)' <<<"$out"; check "warning on $1" $?
+}
+warns_after "a renamed untracked file" 'mv sub/a sub/b'
+warns_after "an untracked file that gets executable" 'chmod +x sub/b'
+warns_after "changed line ends in an untracked file" 'printf "one\n" >|sub/b'
+warns_after "a changed target of an untracked link" 'ln -sfn b sub/link'
+warns_after "a changed file in a nested repository" 'echo two >|sub/nested/n'
+warns_after "a changed file in a nested repository with no commit" 'echo two >|sub/no-commit/n'
+git -C "$repo" config --unset core.autocrlf
+git init -q "$repo/module"
+echo one >"$repo/module/m"
+git -C "$repo/module" add m
+git -C "$repo/module" -c user.name=t -c user.email=t@t commit -q -m module
+git -C "$repo" add module 2>/dev/null
+git -C "$repo" -c user.name=t -c user.email=t@t commit -q -m module
+echo two >"$repo/module/m"
+warns_after "a second change in a submodule" 'echo three >|module/m'
+echo one >"$repo/module/u"
+warns_after "a changed untracked file in a submodule" 'echo two >|module/u'
+warns_after "a second untracked file in a submodule" 'echo one >module/v'
+rm -rf "$repo/module"
+git -C "$repo" reset -q --hard HEAD~1
+echo staged >"$repo/a.txt"
+git -C "$repo" add a.txt
+echo working >"$repo/a.txt"
+warns_after "a changed staged version" 'echo other >|a.txt && git add a.txt && echo working >|a.txt'
+git -C "$repo" reset -q --hard
+
+# root can read each file.
+if [[ $EUID != 0 ]]; then
+  for path in sub/b sub/nested; do
+    chmod 000 "$repo/$path"
+    out=$("$script" --base HEAD~1 "$repo" 2>&1); rc=$?
+    chmod 755 "$repo/$path"
+    [[ $rc == 0 ]] && grep -q '^warning: the script could not read the full working tree' <<<"$out"; check "warning when $path is not readable" $?
+  done
+fi
+rm -rf "$repo/sub"
 
 # A scope that names commits leaves the unrelated work in the checkout out of the review.
 echo local >>"$repo/a.txt"

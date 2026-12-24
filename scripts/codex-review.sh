@@ -27,8 +27,9 @@
 # Output at the start: `log:` and `watch:` (a `tail -f` command for the log), then `session:` if
 # Codex names its session in 2 minutes. At the end: the lines `report:`, `log:`, `session:`,
 # `model:`, `effort:`, and `resume:`, and a line `warning:` if Codex moved HEAD, switched the
-# branch, or changed the working tree. With --fix, Codex commits on the branch: the warning comes
-# only if the branch changed or HEAD is detached, for example after a failed rebase.
+# branch, or changed the working tree, or if the script could not compare the working tree. With
+# --fix, Codex commits on the branch: the warning comes only if the branch changed or HEAD is
+# detached, for example after a failed rebase.
 # Exit 1: Codex failed or wrote no valid report. The log file holds the transcript.
 # Exit 2: bad arguments, no codex, no Codex skill, no git repository, no base, a pull request
 # base that is not fetched, a failed search for the pull request (for example no network or no
@@ -354,16 +355,54 @@ head_state() {
   git -C "$root" rev-parse HEAD
   branch_state
 }
-tree_state() {
-  git -C "$root" diff --binary --no-color --no-ext-diff --no-textconv HEAD
-  git -C "$root" status --porcelain -- . ":(exclude)$report_name"
-  # The status line of an untracked file stays the same when its content changes.
-  git -C "$root" ls-files -z --others --exclude-standard -- . ":(exclude)$report_name" |
-    xargs -0 -r git -C "$root" hash-object -- 2>/dev/null || true
+# `git status` shows a new folder as one line, and an untracked file with no sign of a change. The
+# state is the name, the executable bit, and the content of each file, the target of each link, and
+# the full state of each nested repository. Fails at a file that it cannot read.
+untracked_state() ( # dir
+  cd -- "$1" || exit 1
+  # For a folder that it cannot open, git only prints a warning.
+  [[ -z $(git ls-files --others --exclude-standard 2>&1 >/dev/null) ]] || exit 1
+  git ls-files -z --others --exclude-standard -- . ":(exclude)$report_name" | {
+    files=()
+    while IFS= read -r -d '' path; do
+      if [[ -L $path ]]; then
+        target=$(readlink "./$path") || exit 1
+        printf '%q -> %q\n' "$path" "$target"
+      elif [[ $path == */ ]]; then
+        printf '%q\n' "$path"
+        tree_state "$1/$path" </dev/null || exit 1
+      elif [[ -f $path && -r $path ]]; then
+        files+=("$path")
+        if [[ -x $path ]]; then printf '%q (executable)\n' "$path"; else printf '%q\n' "$path"; fi
+      else
+        exit 1
+      fi
+    done
+    # The hashes come in the order of the names above. A filter could hide a change of line ends.
+    [[ ${#files[@]} -eq 0 ]] || printf '%s\0' "${files[@]}" | xargs -0 git hash-object --no-filters --
+  }
+)
+# Fails if git cannot read the working tree: two failed states look the same.
+tree_state() { # dir
+  local head path
+  # A nested repository can have no commit yet (status 1): then compare with the empty tree.
+  head=$(git -C "$1" rev-parse --verify --quiet HEAD || [[ $? == 1 ]]) || return 1
+  [[ -n $head ]] || head=$(git -C "$1" hash-object -t tree /dev/null) || return 1
+  echo "$head"
+  # The staged version of a file can change while the file and its status stay the same.
+  git -C "$1" diff --cached --raw --no-abbrev --ignore-submodules=none "$head" &&
+    git -C "$1" diff --binary --no-color --no-ext-diff --no-textconv --ignore-submodules=none "$head" &&
+    git -C "$1" status --porcelain -- . ":(exclude)$report_name" &&
+    untracked_state "$1" || return 1
+  # For a submodule with changes, the diff only says that it has some. A link can lead back to this folder.
+  git -C "$1" diff --name-only -z --ignore-submodules=none "$head" | while IFS= read -r -d '' path; do
+    [[ -L $1/$path || ! -e $1/$path/.git ]] || tree_state "$1/$path" </dev/null || exit 1
+  done
 }
 branch_before=$(branch_state)
 head_before=$(head_state)
-tree_before=$(tree_state)
+tree_unknown=""
+tree_before=$(tree_state "$root") || tree_unknown=1
 
 # awk stops at the first match. A `sed | head` pipe can die of SIGPIPE under pipefail.
 first_value() { # prefix
@@ -399,12 +438,17 @@ if [[ -n $fix ]]; then
   fi
 elif [[ $(head_state) != "$head_before" ]]; then
   changed="HEAD moved or the branch changed"
-elif [[ $(tree_state) != "$tree_before" ]]; then
-  changed="the working tree changed"
+else
+  tree_after=$(tree_state "$root") || tree_unknown=1
+  if [[ -z $tree_unknown && $tree_after != "$tree_before" ]]; then
+    changed="the working tree changed"
+  fi
 fi
 warning=""
 if [[ -n $changed ]]; then
   warning="warning: Codex changed the checkout ($changed). Check git status and git reflog."
+elif [[ -z $fix && -n $tree_unknown ]]; then
+  warning="warning: the script could not read the full working tree, so it is not known if Codex changed it. Check git status."
 fi
 
 used_model=$(first_value 'model: ')

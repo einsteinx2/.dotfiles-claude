@@ -66,8 +66,8 @@ Arguments: `$ARGUMENTS`
 7. If the script succeeds, it ends with the lines `report:`, `log:`, `session:`, `model:`,
    `effort:`, and `resume:`. Read the report file up to the end of its `## Decisions` section.
    Do not read the findings.
-8. If the script prints a `warning:` line, Codex changed the checkout. Run `git status` and
-   `git reflog -5`, and put the result first in the final message. Do not undo the change on
+8. If the script prints a `warning:` line, Codex changed the checkout, or the script could not
+   check the working tree. Run `git status` and `git reflog -5`, and put the result first in the final message. Do not undo the change on
    your own.
 
 ### Final message
