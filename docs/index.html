@@ -749,7 +749,7 @@
 <section id="rules" data-label="Rules">
   <div class="wrap">
     <p class="src">rules/</p>
-    <h2>Nine rules load in every session.</h2>
+    <h2>Ten rules load in every session.</h2>
     <p class="why">Claude Code loads each file in <code>~/.claude/rules/</code> in every project. They add to your own <code>CLAUDE.md</code>. They do not replace it.</p>
     <div class="grid g3">
       <div class="card">
@@ -773,6 +773,10 @@
       <div class="card">
         <h3>bash-tool.md</h3>
         <p class="small">File edits and reads go through the file tools, not through a script in a Bash command. Each command runs one program on literal paths, so the permission check approves it with no prompt.</p>
+      </div>
+      <div class="card">
+        <h3>empty-results.md</h3>
+        <p class="small">Before Claude says that something does not exist, it checks that the search worked, and it hides no errors.</p>
       </div>
       <div class="card">
         <h3>zsh.md</h3>

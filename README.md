@@ -39,6 +39,8 @@ The rules apply in addition to your own `~/.claude/CLAUDE.md`.
 - `skill-size.md`: Claude keeps each `SKILL.md` short, because Claude Code keeps only the start of a long
   skill after a compaction. A hook checks it. See
   [The hook for the size of a skill](#the-hook-for-the-size-of-a-skill).
+- `empty-results.md`: before Claude says that something does not exist, it checks that the search worked. It
+  hides no errors in such a command.
 - `zsh.md`: shell rules for the Bash tool. They apply only if the Bash tool runs zsh.
 - `ios-simulators.md`: if [simslim](https://github.com/MobAI-App/simslim) is installed
   (`brew install mobai-app/tap/simslim`), Claude slims each Simulator device that an automated
