@@ -32,7 +32,8 @@ Finish each change that the user asks for with the two steps below.
      absolute path. In that file, `${CLAUDE_SKILL_DIR}` is the folder of the file, and
      `$ARGUMENTS` is the same scope text that `/cr --fix` gets, with no `--fix`. After a
      compaction during this flow, read the file again before you continue. Its script or its fix
-     agent can still run in the background: do not start it a second time.
+     agent can still run in the background: do not start it a second time. If Codex fails, for
+     example at its usage limit, Claude does the review: the skill says how. Never skip it.
    - **The rounds.** Do at most two review rounds for one request of the user. A thorough
      reviewer always finds one more thing, so the count ends the work, not an empty report.
      - Before round 1, record `git rev-parse HEAD` as `<before-fixes>`.

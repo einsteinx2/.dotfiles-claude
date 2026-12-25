@@ -264,11 +264,14 @@ the Codex CLI, and Codex runs its own skill: `cr-deep` or `cr` (see
   `cr-codex-fixer`, with the role `implementer`. The agent checks each finding against the code, fixes and commits
   the valid ones, and returns a short report. Thus Codex does the review, Claude writes the code,
   and the main session keeps a small context, as with `/cr --fix`.
+- If Codex cannot do the review of `/cr-codex`, for example at its usage limit, Claude does it with
+  `/cr --fix`, and the report says so. With `/cr-codex --fix`, or if the checkout changed during the run,
+  the skill stops and says that the change has no review yet.
 - `/cr-codex --fix`: Codex applies the fixes and commits them, and no Claude agent starts. This
   needs `CR_DEEP_CODEX_SANDBOX=danger-full-access` (see below), because the other sandboxes keep
   `.git` read-only. Without it, the script stops.
 
-`/cr` and `/cr-deep` always use Claude. `/cr-codex` and `/cr-deep-codex` always use Codex. Claude
+`/cr` and `/cr-deep` always use Claude. `/cr-codex` and `/cr-deep-codex` use Codex. Claude
 never calls a Codex skill on its own.
 
 **Turn on Codex for the review after each change.** The default is Claude, on each computer. To

@@ -14,15 +14,15 @@ with no agent. It follows `codex/skills/cr/reviewer.md`, the Codex version of
 the context of this session, as the agent of `/cr --fix` does.
 
 After a compaction of the conversation, read this file (`${CLAUDE_SKILL_DIR}/SKILL.md`) again, then
-continue at the step that you were at. The script or the fix agent can still run in the background: do
-not start it a second time.
+continue at the step that you were at. The script, the fix agent, or the Claude reviewer of the section
+"If Codex cannot review" can still run in the background: do not start it a second time.
 
 Arguments: `$ARGUMENTS`
 
 ### Steps
 
-1. Run `command -v codex`. If it prints nothing, stop. Tell the user to install the Codex CLI
-   and run `codex login`.
+1. Run `command -v codex`. If it prints nothing, tell the user to install the Codex CLI and run
+   `codex login`, and go to "If Codex cannot review".
 2. Read the arguments:
    - `--fix` lets Codex apply the fixes and commit them. Pass it on as `--fix`. Then no Claude
      agent starts.
@@ -63,12 +63,12 @@ Arguments: `$ARGUMENTS`
    until it holds the `watch:` line (it comes in the first seconds). Give the user the `watch:`
    command without the `watch: ` prefix. Then end your turn, or do work that changes nothing in
    this checkout. If the script exits before it prints the `watch:` line, go to step 5.
-5. If the script prints `nothing to review`, say so and stop.
+5. If the script exits with status 0 and prints `nothing to review`, say so and stop.
 6. If the script exits with a non-zero status, report the exit status and the lines it printed.
-   Do not run it again on your own, and start no fix agent. If the Codex skill is not linked, or
+   Start no fix agent. If the Codex skill is not linked, or
    `--fix` needs another sandbox, the script says so: give its text to the user, and do not
    change the setup. With `--fix`, Codex can have committed fixes before it failed: also run
-   `git status` and `git log --oneline -10`.
+   `git status` and `git log --oneline -10`. Then go to "If Codex cannot review".
 7. If the script prints a `warning:` line, Codex changed the checkout in a report-only run, left
    the branch in a `--fix` run, or the script could not check the working tree. Run `git status` and `git reflog -5`, and put the result
    first in the final message. Do not undo the change on your own, and start no fix agent.
@@ -97,7 +97,26 @@ Arguments: `$ARGUMENTS`
     - If the agent type `cr-codex-fixer` is not available, use `general-purpose`. Start the
       prompt with: "Read `${CLAUDE_SKILL_DIR}/../../agents/cr-codex-fixer.md` and follow it."
     - Wait for the report of the agent. Until it reports, do not edit a file and do not run a
-      git command that writes in this checkout.
+      git command that writes in this checkout. Then go to "Final message".
+
+### If Codex cannot review
+
+A change never goes without its review because Codex failed, for example when its usage limit is
+reached. Take the first case that fits:
+
+1. **With `--fix`:** stop. The user asked for the fixes of Codex, and it can have made some of them.
+   Say that the change has no complete review.
+2. **The checkout can have changed:** the script printed its own `warning:` line about it (not a line of
+   the Codex log that it quotes), or it timed out or was stopped, so it compared nothing. Stop. Say first
+   that the change has no review yet, and what to look at.
+3. **The script refused the scope before Codex started,** for example an unknown base: correct the
+   options of step 2 and run the script one more time. If you cannot, say that the change has no review.
+4. **Each other failure:** Claude does the review. Invoke the skill `/cr` with `--fix` and the same scope
+   text. Pass no `--model` and no `--effort`: the values of this skill are Codex values, and `/cr` takes
+   those of the role `reviewer`. Start the final message with one line: `Codex could not review
+   (<reason>), so Claude did.` Then follow the final message of `/cr`, not the section below.
+
+This counts as the same review round. Try Codex again at the next review. Change no setting.
 
 ### Final message
 
