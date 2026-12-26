@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fake codex for the tests of codex-review.sh. Writes a report to the -o path (a cr report if the
 # prompt starts with `$cr `, else a cr-deep report), its PID to
-# $TMPDIR/codex.pid, and the prompt to $TMPDIR/last-prompt.
+# $TMPDIR/codex.pid, and the prompt to $TMPDIR/last-prompt. As the real one, it makes the file of the
+# report at its start, with no text.
 # FAKE_TOUCH=<path>: also write this file, to trigger the guard.
 # FAKE_RUN=<command>: also run this shell command in the repository, to trigger the guard.
 # FAKE_SWITCH=1: also create and check out a new branch at HEAD, to trigger the guard.
@@ -23,6 +24,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 cat >|"$TMPDIR/last-prompt"
+: >|"$out"
 echo "model: fake-model"
 echo "reasoning effort: high"
 echo "session id: fake-session"

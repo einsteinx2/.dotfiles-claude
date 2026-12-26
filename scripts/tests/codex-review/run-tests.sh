@@ -12,6 +12,8 @@ script="$tests_dir/../../codex-review.sh"
 repo_root=$(cd -P "$tests_dir/../../.." && pwd -P)
 base=$(mktemp -d "${TMPDIR:-/tmp}/codex-review-tests.XXXXXX") || exit 1
 [[ -n $base && -d $base ]] || exit 1
+# With no double slash of a TMPDIR that ends in one: the script prints paths in this form.
+base=$(cd "$base" && pwd) || exit 1
 trap 'rm -rf "$base"' EXIT
 repo=$base/repo
 # Keep the repository of the caller (GIT_DIR, GIT_INDEX_FILE, ...) out of the tests.
@@ -108,6 +110,7 @@ out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access FAKE_FAIL=1 "$script" --skill cr 
 # The script names the session while Codex still runs: the fake holds until the test sees it.
 hold=$base/hold
 early=$base/early.out
+before=$(count_reports)
 FAKE_HOLD=$hold "$script" --base HEAD~1 "$repo" >|"$early" 2>&1 &
 script_pid=$!
 seen=1
@@ -116,14 +119,16 @@ for ((i = 0; i < 300; i++)); do
   sleep 0.1
 done
 ! grep -q '^report: ' "$early"; still_running=$?
+[[ $(count_reports) == "$before" ]]; unfinished=$?
 touch "$hold"
 wait "$script_pid"; rc=$?
 check "session line while codex runs" $seen
 check "no report line before codex ends" $still_running
+check "no unfinished report at the repo root while codex runs" $unfinished
 check "held run exits 0" $rc
 
 # A stopped script stops its Codex run too.
-rm -f "$hold"
+rm -f "$hold" "$repo"/code-review-*.md
 FAKE_HOLD=$hold "$script" --base HEAD~1 "$repo" >|"$early" 2>&1 &
 script_pid=$!
 for ((i = 0; i < 300; i++)); do
@@ -139,6 +144,7 @@ for ((i = 0; i < 50; i++)); do
   sleep 0.1
 done
 check "a stopped script stops codex" $stopped
+[[ $(count_reports) == 0 && -z $(find "$TMPDIR" -name '*-report.md' -empty) ]]; check "a stopped script leaves no empty report" $?
 touch "$hold"
 
 out=$("$script" --model gpt-x --effort low --base HEAD~1 "$repo" 2>&1); rc=$?
@@ -153,6 +159,12 @@ git -C "$repo" checkout -q -- a.txt
 out=$(FAKE_TOUCH=new.txt "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
 grep -q '^warning:' <<<"$out"; check "warning on a new untracked file" $?
 rm -f "$repo/new.txt"
+
+out=$(FAKE_RUN='echo x >|code-review-main-other-2026-01-01-0000-codex.md' "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && ! grep -q '^warning:' <<<"$out"; check "no warning on the report of another run" $?
+out=$(FAKE_TOUCH=code-review-main-other-2026-01-01-0000-codex.md "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
+grep -q '^warning: Codex changed the checkout (the working tree changed)' <<<"$out"; check "warning on a changed report of an earlier run" $?
+rm -f "$repo/code-review-main-other-2026-01-01-0000-codex.md"
 
 echo one >"$repo/u.txt"
 out=$(FAKE_TOUCH=u.txt "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
@@ -222,6 +234,7 @@ warns_after "an untracked file that gets executable" 'chmod +x sub/b'
 warns_after "changed line ends in an untracked file" 'printf "one\n" >|sub/b'
 warns_after "a changed target of an untracked link" 'ln -sfn b sub/link'
 warns_after "a changed file in a nested repository" 'echo two >|sub/nested/n'
+warns_after "a new report file in a nested repository" 'echo x >|sub/nested/code-review-x-codex.md'
 warns_after "a changed file in a nested repository with no commit" 'echo two >|sub/no-commit/n'
 git -C "$repo" config --unset core.autocrlf
 git init -q "$repo/module"
@@ -366,15 +379,25 @@ grep -q '^model: fake-model$' <<<"$out"; check "first model line wins" $?
 out=$(FAKE_FAIL=1 "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
 [[ $rc == 1 ]]; check "codex failure exits 1" $?
 grep -q 'boom' <<<"$out"; check "failure prints the log tail" $?
+! grep -q '^the final message of Codex: ' <<<"$out"; check "failure names no empty report" $?
 
 before=$(count_reports)
 out=$(FAKE_NO_SUMMARY=1 FAKE_TOUCH=a.txt "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
 [[ $rc == 1 ]]; check "report with no summary exits 1" $?
 [[ $(count_reports) == "$before" ]]; check "bad report leaves the repo root" $?
-moved=$(sed -n 's/^the report moved to //p' <<<"$out")
+moved=$(sed -n 's/^the final message of Codex: //p' <<<"$out")
 [[ -n $moved && -s $moved ]]; check "bad report kept in the temp dir" $?
 grep -q '^warning:' <<<"$out"; check "warning also on a failed run" $?
 git -C "$repo" checkout -q -- a.txt
+
+# Two runs in the same minute, with a relative TMPDIR: the prompt and the report need full paths.
+mkdir "$base/fixed-date"
+printf '#!/bin/sh\necho 2026-01-01-0000\n' >"$base/fixed-date/date"
+chmod +x "$base/fixed-date/date"
+before=$(count_reports)
+first=$(cd "$base" && PATH="$base/fixed-date:$PATH" TMPDIR=tmp "$script" --base HEAD~1 "$repo" 2>/dev/null | sed -n 's/^report: //p')
+second=$(cd "$base" && PATH="$base/fixed-date:$PATH" TMPDIR=tmp "$script" --base HEAD~1 "$repo" 2>/dev/null | sed -n 's/^report: //p')
+[[ -s $first && -s $second && $first != "$second" && $(count_reports) == $((before + 2)) ]]; check "two runs in the same minute have two reports" $?
 
 out=$("$script" --base HEAD "$repo" 2>&1); rc=$?
 grep -q '^nothing to review' <<<"$out"; check "report files alone are nothing to review" $?
@@ -470,6 +493,8 @@ git -C "$repo" -c user.name=t -c user.email=t@t commit -q -m component
 out=$("$script" --component "Order book" --files pkg --files ':(exclude,glob)**/*_test.go' "$repo" 2>&1); rc=$?
 list=$(sed -n 's/^- Files of the component: 1 files. The file `\(.*\)` lists them.*/\1/p' "$TMPDIR/last-prompt")
 [[ $rc == 0 && $(cat "$list") == pkg/b.go ]]; check "--component lists the files of the pathspecs" $?
+(cd "$base" && TMPDIR=tmp "$script" --component "Order book" --files pkg "$repo") >/dev/null 2>&1
+grep -qF "The file \`$TMPDIR/codex-review-" "$TMPDIR/last-prompt"; check "the prompt names the list with its full path when TMPDIR is relative" $?
 grep -q '^- Component to review: Order book\.' "$TMPDIR/last-prompt" && ! grep -qE '^- (Base|Commits to review)' "$TMPDIR/last-prompt"
 check "the prompt names the component and no base" $?
 [[ $(sed -n 's/^report: //p' <<<"$out") == */repo/code-review-HEAD-Order-book-*-codex.md ]]; check "the report name holds the component" $?

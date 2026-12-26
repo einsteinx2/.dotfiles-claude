@@ -10,7 +10,7 @@
 #
 # Codex runs its own skill (codex/skills/<skill> of this repo), which must be linked into
 # ~/.agents/skills or $CODEX_HOME/skills. The skill cr-deep (the default) gives a report file
-# `code-review-<branch>-<date>-codex.md` at the repo root, which /cr-apply reads. The skill cr
+# `code-review-<branch>-<date>-<id>-codex.md` at the repo root, which /cr-apply reads. The skill cr
 # gives the handoff report of one reviewer, in a file in the temp directory.
 # --fix (only with --skill cr) lets Codex apply and commit the fixes. It needs
 # CR_DEEP_CODEX_SANDBOX=danger-full-access: the other sandboxes keep .git read-only.
@@ -325,26 +325,24 @@ safe_branch=$(printf '%s' "$branch${component:+-$component}" | LC_ALL=C tr -cs '
 safe_branch=${safe_branch:0:150}
 safe_branch=${safe_branch%-}
 stamp=$(date +%Y-%m-%d-%H%M)
-tmp_dir=${TMPDIR:-/tmp}
-tmp_dir=${tmp_dir%/}
+# Codex runs in the repository, so a relative path would name another folder there.
+tmp_dir=$(cd "${TMPDIR:-/tmp}" && pwd)
+# mktemp gives each run its own log, also for two repositories with the same branch name. Its suffix
+# makes the name of the report unique too.
+log=$(mktemp "$tmp_dir/codex-review-$safe_branch-$stamp.XXXXXX")
 if [[ $skill == cr ]]; then
   # Not at the repo root: /cr-apply picks the newest code-review-*.md file there.
-  report=$(mktemp "$tmp_dir/codex-cr-$safe_branch-$stamp.XXXXXX")
+  report="$tmp_dir/codex-cr-$safe_branch-$stamp.${log##*.}"
 else
-  report="$root/code-review-$safe_branch-$stamp-codex.md"
-  if [[ -e $report ]]; then
-    stamp=$(date +%Y-%m-%d-%H%M%S)
-    report="$root/code-review-$safe_branch-$stamp-codex.md"
-  fi
+  report="$root/code-review-$safe_branch-$stamp-${log##*.}-codex.md"
 fi
-report_name=${report##*/}
-# mktemp gives each run its own log, also for two repositories with the same branch name.
-log=$(mktemp "$tmp_dir/codex-review-$safe_branch-$stamp.XXXXXX")
+# Codex writes this file from its start on. Only a complete and valid report goes to $report.
+message=$log-report.md
+(umask 077 && : >|"$message")
 prompt=$(mktemp "$tmp_dir/codex-review-prompt.XXXXXX")
-tmp_report=""
 codex_pid=""
 # A stopped script stops its Codex run too.
-trap 'rm -f "$prompt" ${tmp_report:+"$tmp_report"}; if [[ -n $codex_pid ]]; then kill "$codex_pid" 2>/dev/null || true; fi' EXIT
+trap 'rm -f "$prompt"; if [[ -n $codex_pid ]]; then kill "$codex_pid" 2>/dev/null || true; fi; [[ -s $message ]] || rm -f "$message"' EXIT
 
 # The skill holds the review instructions. The prompt gives only the arguments and the scope.
 {
@@ -406,7 +404,7 @@ trap 'rm -f "$prompt" ${tmp_report:+"$tmp_report"}; if [[ -n $codex_pid ]]; then
 } >|"$prompt"
 
 # Nobody can answer an approval request of `codex exec`, so Codex must not ask. The sandbox stays.
-args=(--strict-config exec --color never -C "$root" -o "$report" -c 'approval_policy="never"')
+args=(--strict-config exec --color never -C "$root" -o "$message" -c 'approval_policy="never"')
 # The resume command reuses run_args, so a follow-up keeps the sandbox, model, and effort.
 # The option -s wins over the config and the profile. Both can be shared between machines, so they
 # do not change the sandbox of a review.
@@ -435,11 +433,13 @@ head_state() {
 # `git status` shows a new folder as one line, and an untracked file with no sign of a change. The
 # state is the name, the executable bit, and the content of each file, the target of each link, and
 # the full state of each nested repository. Fails at a file that it cannot read.
-untracked_state() ( # dir
+untracked_state() ( # dir, pathspecs
   cd -- "$1" || exit 1
+  dir=$1
+  shift
   # For a folder that it cannot open, git only prints a warning.
   [[ -z $(git ls-files --others --exclude-standard 2>&1 >/dev/null) ]] || exit 1
-  git ls-files -z --others --exclude-standard -- . ":(exclude)$report_name" | {
+  git ls-files -z --others --exclude-standard -- "$@" | {
     files=()
     while IFS= read -r -d '' path; do
       if [[ -L $path ]]; then
@@ -447,7 +447,7 @@ untracked_state() ( # dir
         printf '%q -> %q\n' "$path" "$target"
       elif [[ $path == */ ]]; then
         printf '%q\n' "$path"
-        tree_state "$1/$path" </dev/null || exit 1
+        tree_state "$dir/$path" </dev/null || exit 1
       elif [[ -f $path && -r $path ]]; then
         files+=("$path")
         if [[ -x $path ]]; then printf '%q (executable)\n' "$path"; else printf '%q\n' "$path"; fi
@@ -461,7 +461,8 @@ untracked_state() ( # dir
 )
 # Fails if git cannot read the working tree: two failed states look the same.
 tree_state() { # dir
-  local head path
+  local head path paths=(.)
+  if [[ $1 == "$root" ]]; then paths+=(${new_reports[@]+"${new_reports[@]}"}); fi
   # A nested repository can have no commit yet (status 1): then compare with the empty tree.
   head=$(git -C "$1" rev-parse --verify --quiet HEAD || [[ $? == 1 ]]) || return 1
   [[ -n $head ]] || head=$(git -C "$1" hash-object -t tree /dev/null) || return 1
@@ -469,13 +470,18 @@ tree_state() { # dir
   # The staged version of a file can change while the file and its status stay the same.
   git -C "$1" diff --cached --raw --no-abbrev --ignore-submodules=none "$head" &&
     git -C "$1" diff --binary --no-color --no-ext-diff --no-textconv --ignore-submodules=none "$head" &&
-    git -C "$1" status --porcelain -- . ":(exclude)$report_name" &&
-    untracked_state "$1" || return 1
+    git -C "$1" status --porcelain -- "${paths[@]}" &&
+    untracked_state "$1" "${paths[@]}" || return 1
   # For a submodule with changes, the diff only says that it has some. A link can lead back to this folder.
   git -C "$1" diff --name-only -z --ignore-submodules=none "$head" | while IFS= read -r -d '' path; do
     [[ -L $1/$path || ! -e $1/$path/.git ]] || tree_state "$1/$path" </dev/null || exit 1
   done
 }
+root_reports() {
+  find "$root" -maxdepth 1 -name 'code-review-*-codex.md'
+}
+new_reports=()
+reports_before=$(root_reports)
 branch_before=$(branch_state)
 head_before=$(head_state)
 tree_unknown=""
@@ -516,6 +522,12 @@ if [[ -n $fix ]]; then
 elif [[ $(head_state) != "$head_before" ]]; then
   changed="HEAD moved or the branch changed"
 else
+  # Another run can put its report at the repo root meanwhile: Codex did not change that.
+  while IFS= read -r path; do
+    if ! grep -qxF -- "$path" <<<"$reports_before"; then
+      new_reports+=(":(exclude,literal)${path##*/}")
+    fi
+  done < <(root_reports)
   tree_after=$(tree_state "$root") || tree_unknown=1
   if [[ -z $tree_unknown && $tree_after != "$tree_before" ]]; then
     changed="the working tree changed"
@@ -540,15 +552,13 @@ print_resume() {
 
 # With a findings directory, Codex writes the full report there: a long one does not fit in a message.
 if [[ $status -eq 0 && -n $findings_dir && -s $findings_dir/report.md ]]; then
-  cp "$findings_dir/report.md" "$report"
+  cp "$findings_dir/report.md" "$message"
 fi
 
-# A failed run must not leave a report at the repo root: /cr-apply picks the newest one.
 fail() { # message
   echo "$1" >&2
-  if [[ -e $report ]]; then
-    mv "$report" "$log-report.md"
-    echo "the report moved to $log-report.md" >&2
+  if [[ -s $message ]]; then
+    echo "the final message of Codex: $message" >&2
   fi
   if [[ -n $warning ]]; then
     echo "$warning" >&2
@@ -565,22 +575,23 @@ fail() { # message
   exit 1
 }
 
-if [[ $status -ne 0 || ! -s $report ]]; then
+if [[ $status -ne 0 || ! -s $message ]]; then
   fail "codex failed (exit $status) or wrote no report. Last lines of $log:
 $(tail -n 20 "$log")"
 fi
 if [[ $skill == cr ]]; then
-  if ! grep -q 'Main session:' "$report"; then
-    fail "the report has no 'Main session:' lines; check the report and $log"
+  if ! grep -q 'Main session:' "$message"; then
+    fail "the report has no 'Main session:' lines; check it and $log"
   fi
-elif ! grep -q '^## Summary' "$report"; then
-  fail "the report has no '## Summary' section; check the report and $log"
+elif ! grep -q '^## Summary' "$message"; then
+  fail "the report has no '## Summary' section; check it and $log"
 fi
 
-tmp_report=$(mktemp "$tmp_dir/codex-review-report.XXXXXX")
-sed "s|REVIEWER_PLACEHOLDER|Codex ${used_model:-unknown}, effort ${used_effort:-unknown}|" "$report" >|"$tmp_report"
-mv "$tmp_report" "$report"
-tmp_report=""
+if ! (umask 077 && sed "s|REVIEWER_PLACEHOLDER|Codex ${used_model:-unknown}, effort ${used_effort:-unknown}|" "$message" >|"$report"); then
+  rm -f "$report"
+  fail "cannot write the report $report"
+fi
+rm -f "$message"
 
 echo "report: $report"
 echo "log: $log"
