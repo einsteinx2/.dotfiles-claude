@@ -9,8 +9,10 @@
 # FAKE_COMMIT=1: also add an empty commit on the branch, as a fix of --fix does.
 # FAKE_FAIL=1: exit 1 and write no report.
 # FAKE_NO_SUMMARY=1: write a report with no '## Summary' section.
+# FAKE_PARTIAL=1: the full cr-deep report stops in the middle of its findings.
 # FAKE_MANY_MODEL=1: print many more 'model:' lines after the header.
 # FAKE_FINDINGS=<dir>: also write a full report to report.md in this directory.
+# FAKE_FULL_MESSAGE=1: with a findings directory, the final message is still the full report.
 # FAKE_HOLD=<path>: after the header, wait until this file exists (at most 30 s).
 printf '%s\n' "$*" >|"$TMPDIR/last-args"
 echo $$ >|"$TMPDIR/codex.pid"
@@ -28,6 +30,11 @@ cat >|"$TMPDIR/last-prompt"
 echo "model: fake-model"
 echo "reasoning effort: high"
 echo "session id: fake-session"
+full_report() { # the findings of the severity High
+  printf '# Code review: x\n\n- **Reviewer:** REVIEWER_PLACEHOLDER\n\n## Summary\n\n## Overview\n\n## Decisions\n\n'
+  printf '## Findings\n\n### Critical\n\nNone.\n\n### High\n\n%s\n' "$1"
+  [[ -n ${FAKE_PARTIAL:-} ]] || printf '\n### Medium\n\nNone.\n\n### Low\n\nNone.\n\n### Info\n\nNone.\n'
+}
 if [[ -n ${FAKE_HOLD:-} ]]; then
   for ((i = 0; i < 300; i++)); do
     [[ -e $FAKE_HOLD ]] && break
@@ -54,7 +61,11 @@ if [[ -n ${FAKE_SWITCH:-} ]]; then
   git -C "$dir" checkout -q -b fake-other
 fi
 if [[ -n ${FAKE_FINDINGS:-} ]]; then
-  printf '# Code review: x\n\n## Summary\n\nfull report from the directory\n' >|"$FAKE_FINDINGS/report.md"
+  full_report '### F1. Lost order
+
+- **Severity:** High
+- **Location:** pkg/b.go:1
+- **Suggested fix:** Keep the order.' >|"$FAKE_FINDINGS/report.md"
 fi
 if [[ -n ${FAKE_NO_SUMMARY:-} ]]; then
   printf 'I have a question first.\n' >|"$out"
@@ -65,4 +76,8 @@ if [[ $first == "\$cr "* ]]; then
   printf 'Model: REVIEWER_PLACEHOLDER\n\n1. **Fixes applied**\n\nNone\n\n> Main session: print a short summary.\n' >|"$out"
   exit 0
 fi
-printf '# Code review: x\n\n- **Reviewer:** REVIEWER_PLACEHOLDER\n\n## Summary\n' >|"$out"
+if grep -q '^- Findings directory: ' "$TMPDIR/last-prompt" && [[ -z ${FAKE_FULL_MESSAGE:-} ]]; then
+  printf '# Code review: x\n\n## Summary\n\n## Overview\n\n## Decisions\n' >|"$out"
+else
+  full_report None. >|"$out"
+fi

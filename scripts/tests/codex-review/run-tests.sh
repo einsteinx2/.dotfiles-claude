@@ -539,10 +539,32 @@ out=$("$script" --component "Order book" --files pkg --base HEAD~1 "$repo" 2>&1)
 out=$("$script" --component "Order book" --files pkg --findings-dir "$base/findings" "$repo" 2>&1); rc=$?
 [[ $rc == 2 && ! -e $base/findings ]] && grep -q 'cannot write there' <<<"$out"; check "--findings-dir in a read-only sandbox exits 2" $?
 out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access FAKE_FINDINGS=$base/findings "$script" --component "Order book" --files pkg --findings-dir "$base/findings" "$repo" 2>&1); rc=$?
-[[ $rc == 0 ]] && grep -q '^full report from the directory$' "$(sed -n 's/^report: //p' <<<"$out")"; check "the report comes from the findings directory" $?
+report=$(sed -n 's/^report: //p' <<<"$out")
+[[ $rc == 0 ]] && grep -qxF '### F1. Lost order' "$report" && grep -qxF -- '- **Location:** pkg/b.go:1' "$report" && grep -qxF -- '- **Suggested fix:** Keep the order.' "$report"
+check "the findings come from the findings directory" $?
 grep -qF -- "- Findings directory: \`$(cd "$base/findings" && pwd -P)\`" "$TMPDIR/last-prompt"; check "the prompt names the findings directory" $?
-out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access "$script" --component "Order book" --files pkg --findings-dir "$base/findings" "$repo" 2>&1); rc=$?
-[[ $rc == 2 ]] && grep -q 'is not empty' <<<"$out"; check "a findings directory with files exits 2" $?
+rm -f "$TMPDIR/last-prompt"
+mkdir "$base/findings-empty"
+out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access "$script" --component "Order book" --files pkg --findings-dir "$base/findings-empty" "$repo" 2>&1); rc=$?
+[[ $rc == 2 && ! -e $TMPDIR/last-prompt ]] && grep -q 'must not exist yet' <<<"$out"; check "a findings directory of another run exits 2" $?
+# On a file system that ignores case, REPO is the repository too.
+for path in repo REPO; do
+  [[ -d $base/$path ]] || continue
+  out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access "$script" --component "Order book" --files pkg --findings-dir "$base/$path/new/findings" "$repo" 2>&1); rc=$?
+  [[ $rc == 2 && ! -e $TMPDIR/last-prompt && ! -e $repo/new ]] && grep -q 'must be outside the repository' <<<"$out"; check "a findings directory in $path exits 2 and makes no folder" $?
+done
+rm -f "$repo"/code-review-*.md
+out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access "$script" --component "Order book" --files pkg --findings-dir "$base/findings1" "$repo" 2>&1); rc=$?
+[[ $rc == 1 && $(count_reports) == 0 ]] && grep -q "has no '## Findings' section" <<<"$out"; check "a short final message with no full report exits 1" $?
+out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access FAKE_PARTIAL=1 FAKE_FINDINGS=$base/findings3 FAKE_FULL_MESSAGE=1 "$script" --component "Order book" --files pkg --findings-dir "$base/findings3" "$repo" 2>&1); rc=$?
+[[ $rc == 1 && $(count_reports) == 0 ]] && grep -q "has no '### Info' section" <<<"$out"; check "a report.md that is not complete exits 1" $?
+out=$(FAKE_PARTIAL=1 "$script" --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 1 && $(count_reports) == 0 ]] && grep -q "has no '### Info' section" <<<"$out"; check "a final message that is not complete exits 1" $?
+out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access FAKE_RUN="mkdir '$base/findings4/report.md'" "$script" --component "Order book" --files pkg --findings-dir "$base/findings4" "$repo" 2>&1); rc=$?
+[[ $rc == 1 && $(count_reports) == 0 ]] && grep -q '^findings up to the stop: .*/findings4$' <<<"$out" &&
+  grep -q '^resume: codex resume .*fake-session$' <<<"$out"; check "a report.md that is not readable exits 1 and names the findings" $?
+out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access FAKE_FULL_MESSAGE=1 "$script" --component "Order book" --files pkg --findings-dir "$base/findings5" "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -q '^## Findings$' "$(sed -n 's/^report: //p' <<<"$out")"; check "a full final message needs no report.md" $?
 rm -f "$repo"/code-review-*.md
 out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access FAKE_FAIL=1 "$script" --component "Order book" --files pkg --findings-dir "$base/findings2" "$repo" 2>&1); rc=$?
 [[ $rc == 1 && $(count_reports) == 0 ]] && grep -q "^findings up to the stop: .*/findings2$" <<<"$out" &&

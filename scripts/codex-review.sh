@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run a Codex review of a git branch, with a Codex skill of this repo, and write its report.
+# Run a Codex review of a git branch or of a component, with a Codex skill of this repo, and write
+# its report.
 #
 # Usage: codex-review.sh [--skill cr-deep|cr] [--fix] [--model <model>] [--effort <level>]
 #                        [--base <ref> | --diff <ref>] [--head <ref>] [--commits-only]
@@ -27,8 +28,9 @@
 # tracked file that a --files matches, as it is in the checkout. --files takes a git pathspec from
 # the repo root, also ':(exclude,glob)**/*_test.go'. Each one, except an exclude, must match a file.
 # --findings-dir <dir> (only with --component) makes each review agent write each finding to a file
-# in <dir> at once, so a run that stops at the usage limit keeps them. <dir> must be empty or new. It
-# needs CR_DEEP_CODEX_SANDBOX=danger-full-access: the other sandboxes cannot write there.
+# in <dir> at once, so a run that stops at the usage limit keeps them. <dir> must not exist yet, and
+# must be outside the repository. It needs CR_DEEP_CODEX_SANDBOX=danger-full-access: the other sandboxes
+# cannot write there.
 # The Codex profile `review` ($CODEX_HOME/review.config.toml) sets the default effort.
 # The sandbox is read-only. The environment variable CR_DEEP_CODEX_SANDBOX sets another mode of
 # `codex --sandbox`, for example on a VM.
@@ -39,7 +41,8 @@
 # branch, or changed the working tree, or if the script could not compare the working tree. With
 # --fix, Codex commits on the branch: the warning comes only if the branch changed or HEAD is
 # detached, for example after a failed rebase.
-# Exit 1: Codex failed or wrote no valid report. The log file holds the transcript.
+# Exit 1: Codex failed or wrote no valid report. The log file holds the transcript. The error output
+# names the findings directory, and holds the `resume:` line if Codex named its session.
 # Exit 2: bad arguments, no codex, no Codex skill, no git repository, no base, a pull request
 # base that is not fetched, a failed search for the pull request (for example no network or no
 # login of gh), or staged changes in a --fix run that leaves them out of the review.
@@ -147,12 +150,6 @@ fi
 if [[ -n $findings_dir ]]; then
   if [[ $sandbox != danger-full-access ]]; then
     echo "--findings-dir needs CR_DEEP_CODEX_SANDBOX=danger-full-access: the sandbox $sandbox cannot write there" >&2
-    exit 2
-  fi
-  mkdir -p "$findings_dir"
-  findings_dir=$(cd "$findings_dir" && pwd -P)
-  if [[ -n $(ls -A "$findings_dir") ]]; then
-    echo "the findings directory is not empty: $findings_dir" >&2
     exit 2
   fi
 fi
@@ -318,6 +315,24 @@ if [[ -n $component ]]; then
     echo "no tracked file matches --files in the checkout" >&2
     exit 2
   fi
+fi
+if [[ -n $findings_dir ]]; then
+  # In the repository, the findings look like a change that Codex made to the checkout. -ef also
+  # knows a folder by another case of its name.
+  parent=$findings_dir
+  while [[ ! -d $parent ]]; do parent=$(dirname "$parent"); done
+  parent=$(cd "$parent" && pwd -P)
+  while [[ $parent != / && ! $parent -ef $root ]]; do parent=$(dirname "$parent"); done
+  if [[ $parent -ef $root ]]; then
+    echo "the findings directory must be outside the repository: $findings_dir" >&2
+    exit 2
+  fi
+  # Only one run can make the directory, so two runs never share one.
+  if ! mkdir -p "$(dirname "$findings_dir")" || ! mkdir "$findings_dir"; then
+    echo "cannot make the findings directory, which must not exist yet: $findings_dir" >&2
+    exit 2
+  fi
+  findings_dir=$(cd "$findings_dir" && pwd -P)
 fi
 
 # A file name has at most 255 bytes, and the names below add about 60. In ASCII, each character is a byte.
@@ -550,11 +565,6 @@ print_resume() {
   printf 'resume: codex resume %s-C %q %s\n' "$opts" "$root" "$session"
 }
 
-# With a findings directory, Codex writes the full report there: a long one does not fit in a message.
-if [[ $status -eq 0 && -n $findings_dir && -s $findings_dir/report.md ]]; then
-  cp "$findings_dir/report.md" "$message"
-fi
-
 fail() { # message
   echo "$1" >&2
   if [[ -s $message ]]; then
@@ -579,15 +589,25 @@ if [[ $status -ne 0 || ! -s $message ]]; then
   fail "codex failed (exit $status) or wrote no report. Last lines of $log:
 $(tail -n 20 "$log")"
 fi
+# With a findings directory, Codex writes the full report there: a long one does not fit in a message.
+result=$message
+if [[ -n $findings_dir && -s $findings_dir/report.md ]]; then
+  result=$findings_dir/report.md
+fi
 if [[ $skill == cr ]]; then
-  if ! grep -q 'Main session:' "$message"; then
+  if ! grep -q 'Main session:' "$result"; then
     fail "the report has no 'Main session:' lines; check it and $log"
   fi
-elif ! grep -q '^## Summary' "$message"; then
-  fail "the report has no '## Summary' section; check it and $log"
+else
+  # The skill puts these headings in each report, also with no finding. `### Info` is the last one.
+  for heading in '## Summary' '## Findings' '### Info'; do
+    if ! grep -q "^$heading" "$result"; then
+      fail "the report is not complete, it has no '$heading' section: check $result and $log"
+    fi
+  done
 fi
 
-if ! (umask 077 && sed "s|REVIEWER_PLACEHOLDER|Codex ${used_model:-unknown}, effort ${used_effort:-unknown}|" "$message" >|"$report"); then
+if ! (umask 077 && sed "s|REVIEWER_PLACEHOLDER|Codex ${used_model:-unknown}, effort ${used_effort:-unknown}|" "$result" >|"$report"); then
   rm -f "$report"
   fail "cannot write the report $report"
 fi
