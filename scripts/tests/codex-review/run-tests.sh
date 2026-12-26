@@ -474,8 +474,39 @@ grep -q '^- Component to review: Order book\.' "$TMPDIR/last-prompt" && ! grep -
 check "the prompt names the component and no base" $?
 [[ $(sed -n 's/^report: //p' <<<"$out") == */repo/code-review-HEAD-Order-book-*-codex.md ]]; check "the report name holds the component" $?
 rm -f "$TMPDIR/last-prompt"
-out=$("$script" --component "Order book" --files nothing-here "$repo" 2>&1); rc=$?
-[[ $rc == 2 && ! -e $TMPDIR/last-prompt ]] && grep -q 'no tracked file matches' <<<"$out"; check "a component with no file exits 2" $?
+out=$("$script" --component "Order book" --files pkg --files nothing-here "$repo" 2>&1); rc=$?
+[[ $rc == 2 && ! -e $TMPDIR/last-prompt ]] && grep -q "pathspec 'nothing-here' did not match" <<<"$out"; check "one --files with no match exits 2" $?
+out=$("$script" --component "Order book" --files pkg --files ':(exclude)pkg' "$repo" 2>&1); rc=$?
+[[ $rc == 2 && ! -e $TMPDIR/last-prompt ]] && grep -q 'no tracked file matches' <<<"$out"; check "a component with each file excluded exits 2" $?
+echo local >>"$repo/a.txt"
+out=$("$script" --component "Order book" --files pkg --files ':(exclude,glob)**/*.none' "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -qF 'that is not in the list of the component is not part of this review' "$TMPDIR/last-prompt" && grep -qF '` M a.txt`' "$TMPDIR/last-prompt" &&
+  ! grep -q '^- Uncommitted changes' "$TMPDIR/last-prompt"; check "uncommitted changes do not widen a component review" $?
+git -C "$repo" checkout -q -- a.txt
+out=$("$script" --component "$(printf 'long name %.0s' {1..30})" --files pkg "$repo" 2>&1); rc=$?
+[[ $rc == 0 && -s $(sed -n 's/^report: //p' <<<"$out") ]]; check "a component with a long name has a report" $?
+git -C "$repo" switch -q -c "$(printf '\342\202\254%.0s' {1..75})"
+out=$("$script" --component "$(printf 'long name %.0s' {1..30})" --files pkg "$repo" 2>&1); rc=$?
+name=$(basename "$(sed -n 's/^report: //p' <<<"$out")")
+[[ $rc == 0 && -n $name && $(printf '%s' "$name" | wc -c) -le 255 ]]; check "a report name with characters of 3 bytes has at most 255 bytes" $?
+git -C "$repo" switch -q --detach
+# A quote in a name, and two files that are only in the index.
+echo code >"$repo/pkg/\"q.go"
+echo code >"$repo/pkg/gone.go"
+echo code >"$repo/pkg/skipped.go"
+git -C "$repo" add pkg
+git -C "$repo" -c user.name=t -c user.email=t@t commit -q -m names
+git -C "$repo" update-index --skip-worktree pkg/skipped.go
+rm "$repo/pkg/gone.go" "$repo/pkg/skipped.go"
+out=$("$script" --component "Order book" --files pkg --files ':(exclude,glob)**/*_test.go' "$repo" 2>&1); rc=$?
+list=$(sed -n 's/^- Files of the component: 2 files. The file `\(.*\)` lists them.*/\1/p' "$TMPDIR/last-prompt")
+[[ $rc == 0 && $(cat "$list") == $'pkg/"q.go\npkg/b.go' ]]; check "the list holds each name as it is, and only files of the checkout" $?
+grep -q '^note: no file in the checkout.*pkg/gone.go$' <<<"$out" && grep -q '^note: no file in the checkout.*pkg/skipped.go$' <<<"$out"; check "a note names each file that is not in the checkout" $?
+rm -f "$TMPDIR/last-prompt"
+out=$("$script" --component "Order book" --files pkg/gone.go "$repo" 2>&1); rc=$?
+[[ $rc == 2 && ! -e $TMPDIR/last-prompt ]] && grep -q 'no tracked file matches' <<<"$out"; check "a component with no file in the checkout exits 2" $?
+git -C "$repo" update-index --no-skip-worktree pkg/skipped.go
+git -C "$repo" reset -q --hard HEAD~1
 out=$("$script" --component "Order book" "$repo" 2>&1); rc=$?
 [[ $rc == 2 ]] && grep -q 'needs --component and --files' <<<"$out"; check "--component without --files exits 2" $?
 out=$("$script" --component "Order book" --files pkg --base HEAD~1 "$repo" 2>&1); rc=$?

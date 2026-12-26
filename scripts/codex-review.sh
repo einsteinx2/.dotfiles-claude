@@ -25,7 +25,7 @@
 # after an amend. It implies --commits-only.
 # --component <name> (only with --skill cr-deep) reviews existing code in place of a change: each
 # tracked file that a --files matches, as it is in the checkout. --files takes a git pathspec from
-# the repo root, also ':(exclude,glob)**/*_test.go'.
+# the repo root, also ':(exclude,glob)**/*_test.go'. Each one, except an exclude, must match a file.
 # --findings-dir <dir> (only with --component) makes each review agent write each finding to a file
 # in <dir> at once, so a run that stops at the usage limit keeps them. <dir> must be empty or new. It
 # needs CR_DEEP_CODEX_SANDBOX=danger-full-access: the other sandboxes cannot write there.
@@ -299,20 +299,31 @@ elif [[ -z $component && -z $commits && -z $changes ]]; then
   exit 0
 fi
 
-component_files=""
+component_files=()
 if [[ -n $component ]]; then
-  component_files=$(git -C "$root" -c core.quotePath=false ls-files -- "${files[@]}")
-  if [[ -z $component_files ]]; then
-    echo "no tracked file matches --files" >&2
+  # Without --error-unmatch, a mistyped path only makes the component smaller, with no message.
+  if ! git -C "$root" ls-files --error-unmatch -- "${files[@]}" >/dev/null; then
+    echo "each --files must match a tracked file: see the message of git above" >&2
+    exit 2
+  fi
+  # -z gives each name as it is. The index also names a file that is deleted or not checked out.
+  while IFS= read -r -d '' path; do
+    if [[ -f $root/$path ]]; then
+      component_files+=("$path")
+    else
+      echo "note: no file in the checkout, so not part of the review: $path" >&2
+    fi
+  done < <(git -C "$root" ls-files -z -- "${files[@]}")
+  if [[ ${#component_files[@]} -eq 0 ]]; then
+    echo "no tracked file matches --files in the checkout" >&2
     exit 2
   fi
 fi
 
-safe_branch=${branch//\//-}
-if [[ -n $component ]]; then
-  safe_branch+=-$(printf '%s' "$component" | tr -cs 'A-Za-z0-9' '-')
-  safe_branch=${safe_branch%-}
-fi
+# A file name has at most 255 bytes, and the names below add about 60. In ASCII, each character is a byte.
+safe_branch=$(printf '%s' "$branch${component:+-$component}" | LC_ALL=C tr -cs 'A-Za-z0-9._' '-')
+safe_branch=${safe_branch:0:150}
+safe_branch=${safe_branch%-}
 stamp=$(date +%Y-%m-%d-%H%M)
 tmp_dir=${TMPDIR:-/tmp}
 tmp_dir=${tmp_dir%/}
@@ -342,9 +353,9 @@ trap 'rm -f "$prompt" ${tmp_report:+"$tmp_report"}; if [[ -n $codex_pid ]]; then
   printf -- '- Repository root: `%s`\n' "$root"
   printf -- '- Branch: `%s`\n' "$branch"
   if [[ -n $component ]]; then
-    printf '%s\n' "$component_files" >|"$log-files.txt"
-    printf -- '- Component to review: %s. Review its code as it is now, at commit `%s`. It is not a change: there is no diff and no base.\n' "$component" "$head_sha"
-    printf -- '- Files of the component: %s files. The file `%s` lists them, one path on each line.\n' "$(wc -l <"$log-files.txt" | tr -d ' ')" "$log-files.txt"
+    printf '%s\n' "${component_files[@]}" >|"$log-files.txt"
+    printf -- '- Component to review: %s. Review its code as it is now in the checkout, at commit `%s`. It is not a change: there is no diff and no base.\n' "$component" "$head_sha"
+    printf -- '- Files of the component: %s files. The file `%s` lists them, one path on each line.\n' "${#component_files[@]}" "$log-files.txt"
     if [[ -n $findings_dir ]]; then
       printf -- '- Findings directory: `%s`\n' "$findings_dir"
     fi
@@ -378,7 +389,11 @@ trap 'rm -f "$prompt" ${tmp_report:+"$tmp_report"}; if [[ -n $codex_pid ]]; then
       done <<<"$changes"
     fi
   elif [[ -n $changes ]]; then
-    printf -- '- Uncommitted changes (`git status --porcelain`):\n'
+    if [[ -n $component ]]; then
+      printf -- '- The checkout has uncommitted changes. Review the files of the component with them. A changed file that is not in the list of the component is not part of this review (`git status --porcelain`):\n'
+    else
+      printf -- '- Uncommitted changes (`git status --porcelain`):\n'
+    fi
     while IFS= read -r line; do
       printf -- '  - `%s`\n' "$line"
     done <<<"$changes"
