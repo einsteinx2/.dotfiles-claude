@@ -9,6 +9,7 @@
 # FAKE_FAIL=1: exit 1 and write no report.
 # FAKE_NO_SUMMARY=1: write a report with no '## Summary' section.
 # FAKE_MANY_MODEL=1: print many more 'model:' lines after the header.
+# FAKE_FINDINGS=<dir>: also write a full report to report.md in this directory.
 # FAKE_HOLD=<path>: after the header, wait until this file exists (at most 30 s).
 printf '%s\n' "$*" >|"$TMPDIR/last-args"
 echo $$ >|"$TMPDIR/codex.pid"
@@ -49,6 +50,9 @@ if [[ -n ${FAKE_COMMIT:-} ]]; then
 fi
 if [[ -n ${FAKE_SWITCH:-} ]]; then
   git -C "$dir" checkout -q -b fake-other
+fi
+if [[ -n ${FAKE_FINDINGS:-} ]]; then
+  printf '# Code review: x\n\n## Summary\n\nfull report from the directory\n' >|"$FAKE_FINDINGS/report.md"
 fi
 if [[ -n ${FAKE_NO_SUMMARY:-} ]]; then
   printf 'I have a question first.\n' >|"$out"

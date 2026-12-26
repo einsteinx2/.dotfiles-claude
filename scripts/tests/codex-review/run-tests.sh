@@ -460,6 +460,39 @@ echo 'sandbox_mode = "danger-full-access"' >>"$CODEX_HOME/review.config.toml"
 out=$("$script" --base HEAD~1 "$repo" 2>&1); rc=$?
 grep -q ' -p review -s read-only' "$TMPDIR/last-args"; check "read-only also when the profile sets a sandbox" $?
 
+# A component review: existing code, on a branch with no change.
+git -C "$repo" switch -q --detach main
+mkdir -p "$repo/pkg"
+echo code >"$repo/pkg/b.go"
+echo test >"$repo/pkg/b_test.go"
+git -C "$repo" add pkg
+git -C "$repo" -c user.name=t -c user.email=t@t commit -q -m component
+out=$("$script" --component "Order book" --files pkg --files ':(exclude,glob)**/*_test.go' "$repo" 2>&1); rc=$?
+list=$(sed -n 's/^- Files of the component: 1 files. The file `\(.*\)` lists them.*/\1/p' "$TMPDIR/last-prompt")
+[[ $rc == 0 && $(cat "$list") == pkg/b.go ]]; check "--component lists the files of the pathspecs" $?
+grep -q '^- Component to review: Order book\.' "$TMPDIR/last-prompt" && ! grep -qE '^- (Base|Commits to review)' "$TMPDIR/last-prompt"
+check "the prompt names the component and no base" $?
+[[ $(sed -n 's/^report: //p' <<<"$out") == */repo/code-review-HEAD-Order-book-*-codex.md ]]; check "the report name holds the component" $?
+rm -f "$TMPDIR/last-prompt"
+out=$("$script" --component "Order book" --files nothing-here "$repo" 2>&1); rc=$?
+[[ $rc == 2 && ! -e $TMPDIR/last-prompt ]] && grep -q 'no tracked file matches' <<<"$out"; check "a component with no file exits 2" $?
+out=$("$script" --component "Order book" "$repo" 2>&1); rc=$?
+[[ $rc == 2 ]] && grep -q 'needs --component and --files' <<<"$out"; check "--component without --files exits 2" $?
+out=$("$script" --component "Order book" --files pkg --base HEAD~1 "$repo" 2>&1); rc=$?
+[[ $rc == 2 ]] && grep -q 'use no --base' <<<"$out"; check "--component with --base exits 2" $?
+out=$("$script" --component "Order book" --files pkg --findings-dir "$base/findings" "$repo" 2>&1); rc=$?
+[[ $rc == 2 && ! -e $base/findings ]] && grep -q 'cannot write there' <<<"$out"; check "--findings-dir in a read-only sandbox exits 2" $?
+out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access FAKE_FINDINGS=$base/findings "$script" --component "Order book" --files pkg --findings-dir "$base/findings" "$repo" 2>&1); rc=$?
+[[ $rc == 0 ]] && grep -q '^full report from the directory$' "$(sed -n 's/^report: //p' <<<"$out")"; check "the report comes from the findings directory" $?
+grep -qF -- "- Findings directory: \`$(cd "$base/findings" && pwd -P)\`" "$TMPDIR/last-prompt"; check "the prompt names the findings directory" $?
+out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access "$script" --component "Order book" --files pkg --findings-dir "$base/findings" "$repo" 2>&1); rc=$?
+[[ $rc == 2 ]] && grep -q 'is not empty' <<<"$out"; check "a findings directory with files exits 2" $?
+rm -f "$repo"/code-review-*.md
+out=$(CR_DEEP_CODEX_SANDBOX=danger-full-access FAKE_FAIL=1 "$script" --component "Order book" --files pkg --findings-dir "$base/findings2" "$repo" 2>&1); rc=$?
+[[ $rc == 1 && $(count_reports) == 0 ]] && grep -q "^findings up to the stop: .*/findings2$" <<<"$out" &&
+  grep -q '^resume: codex resume .*fake-session$' <<<"$out"; check "a failed component review names its findings and the session" $?
+git -C "$repo" switch -q main
+
 out=$("$script" --help 2>&1); rc=$?
 check "help exits 0" $rc
 grep -q 'sandbox is read-only' <<<"$out" && grep -q '^# Exit 2:' <<<"$out"; check "help shows the whole header" $?

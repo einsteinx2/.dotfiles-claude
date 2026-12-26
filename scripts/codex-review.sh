@@ -4,6 +4,9 @@
 # Usage: codex-review.sh [--skill cr-deep|cr] [--fix] [--model <model>] [--effort <level>]
 #                        [--base <ref> | --diff <ref>] [--head <ref>] [--commits-only]
 #                        [--scope <text>] [<dir>]
+#        codex-review.sh --component <name> --files <pathspec> [--files <pathspec>]...
+#                        [--findings-dir <dir>] [--model <model>] [--effort <level>]
+#                        [--scope <text>] [<dir>]
 #
 # Codex runs its own skill (codex/skills/<skill> of this repo), which must be linked into
 # ~/.agents/skills or $CODEX_HOME/skills. The skill cr-deep (the default) gives a report file
@@ -20,6 +23,12 @@
 # --head <ref> ends the review at an older commit in place of HEAD. It implies --commits-only.
 # --diff <ref> reviews `git diff <ref> HEAD`, also if <ref> is no ancestor of HEAD, for example
 # after an amend. It implies --commits-only.
+# --component <name> (only with --skill cr-deep) reviews existing code in place of a change: each
+# tracked file that a --files matches, as it is in the checkout. --files takes a git pathspec from
+# the repo root, also ':(exclude,glob)**/*_test.go'.
+# --findings-dir <dir> (only with --component) makes each review agent write each finding to a file
+# in <dir> at once, so a run that stops at the usage limit keeps them. <dir> must be empty or new. It
+# needs CR_DEEP_CODEX_SANDBOX=danger-full-access: the other sandboxes cannot write there.
 # The Codex profile `review` ($CODEX_HOME/review.config.toml) sets the default effort.
 # The sandbox is read-only. The environment variable CR_DEEP_CODEX_SANDBOX sets another mode of
 # `codex --sandbox`, for example on a VM.
@@ -54,6 +63,9 @@ diff_ref=""
 head_ref=HEAD
 commits_only=""
 scope=""
+component=""
+files=()
+findings_dir=""
 dir="."
 
 while [[ $# -gt 0 ]]; do
@@ -66,7 +78,7 @@ while [[ $# -gt 0 ]]; do
       commits_only=1
       shift
       ;;
-    --skill | --model | --effort | --base | --diff | --head | --scope)
+    --skill | --model | --effort | --base | --diff | --head | --scope | --component | --files | --findings-dir)
       if [[ $# -lt 2 || -z $2 ]]; then
         echo "$1 needs a value" >&2
         exit 2
@@ -85,6 +97,9 @@ while [[ $# -gt 0 ]]; do
           commits_only=1
           ;;
         --scope) scope=$2 ;;
+        --component) component=$2 ;;
+        --files) files+=("$2") ;;
+        --findings-dir) findings_dir=$2 ;;
       esac
       shift 2
       ;;
@@ -119,6 +134,28 @@ if [[ -n $diff_ref ]]; then
   base_ref=$diff_ref
 fi
 sandbox=${CR_DEEP_CODEX_SANDBOX:-read-only}
+if [[ -n $component || ${#files[@]} -gt 0 || -n $findings_dir ]]; then
+  if [[ -z $component || ${#files[@]} -eq 0 ]]; then
+    echo "a component review needs --component and --files" >&2
+    exit 2
+  fi
+  if [[ $skill != cr-deep || -n $base_ref || $head_ref != HEAD || -n $commits_only ]]; then
+    echo "--component reviews the files of the checkout with cr-deep: use no --base, --diff, --head, --commits-only, or --skill cr" >&2
+    exit 2
+  fi
+fi
+if [[ -n $findings_dir ]]; then
+  if [[ $sandbox != danger-full-access ]]; then
+    echo "--findings-dir needs CR_DEEP_CODEX_SANDBOX=danger-full-access: the sandbox $sandbox cannot write there" >&2
+    exit 2
+  fi
+  mkdir -p "$findings_dir"
+  findings_dir=$(cd "$findings_dir" && pwd -P)
+  if [[ -n $(ls -A "$findings_dir") ]]; then
+    echo "the findings directory is not empty: $findings_dir" >&2
+    exit 2
+  fi
+fi
 if [[ -n $fix && $skill != cr ]]; then
   echo "--fix works only with --skill cr: /cr-apply applies a cr-deep report" >&2
   exit 2
@@ -173,7 +210,10 @@ is_before_root() { # ref
 }
 
 before_root=""
-if [[ -z $base_ref ]]; then
+if [[ -n $component ]]; then
+  # No change, so no base. The checks below then find no commit.
+  base_ref=$head_sha
+elif [[ -z $base_ref ]]; then
   # The upstream of the branch is no base: after a push, the branch has no commits ahead of it.
   # A detached HEAD has no pull request.
   pr_base=""
@@ -254,12 +294,25 @@ if [[ -n $diff_ref ]]; then
 elif [[ -z $commits && -n $commits_only ]]; then
   echo "nothing to review: no commits in $base_ref..$head_ref"
   exit 0
-elif [[ -z $commits && -z $changes ]]; then
+elif [[ -z $component && -z $commits && -z $changes ]]; then
   echo "nothing to review: no commits in $base_ref..HEAD and no uncommitted changes"
   exit 0
 fi
 
+component_files=""
+if [[ -n $component ]]; then
+  component_files=$(git -C "$root" -c core.quotePath=false ls-files -- "${files[@]}")
+  if [[ -z $component_files ]]; then
+    echo "no tracked file matches --files" >&2
+    exit 2
+  fi
+fi
+
 safe_branch=${branch//\//-}
+if [[ -n $component ]]; then
+  safe_branch+=-$(printf '%s' "$component" | tr -cs 'A-Za-z0-9' '-')
+  safe_branch=${safe_branch%-}
+fi
 stamp=$(date +%Y-%m-%d-%H%M)
 tmp_dir=${TMPDIR:-/tmp}
 tmp_dir=${tmp_dir%/}
@@ -288,7 +341,16 @@ trap 'rm -f "$prompt" ${tmp_report:+"$tmp_report"}; if [[ -n $codex_pid ]]; then
   printf 'Scope of this run:\n\n'
   printf -- '- Repository root: `%s`\n' "$root"
   printf -- '- Branch: `%s`\n' "$branch"
-  printf -- '- Base: `%s` (`%s`)\n' "$base_ref" "$base_sha"
+  if [[ -n $component ]]; then
+    printf '%s\n' "$component_files" >|"$log-files.txt"
+    printf -- '- Component to review: %s. Review its code as it is now, at commit `%s`. It is not a change: there is no diff and no base.\n' "$component" "$head_sha"
+    printf -- '- Files of the component: %s files. The file `%s` lists them, one path on each line.\n' "$(wc -l <"$log-files.txt" | tr -d ' ')" "$log-files.txt"
+    if [[ -n $findings_dir ]]; then
+      printf -- '- Findings directory: `%s`\n' "$findings_dir"
+    fi
+  else
+    printf -- '- Base: `%s` (`%s`)\n' "$base_ref" "$base_sha"
+  fi
   if [[ -n $diff_ref ]]; then
     printf -- '- Diff to review: `git diff %s %s`. Review only this diff. The commits below can hold more.\n' "$base_sha" "$head_sha"
   fi
@@ -297,7 +359,7 @@ trap 'rm -f "$prompt" ${tmp_report:+"$tmp_report"}; if [[ -n $codex_pid ]]; then
     while IFS= read -r line; do
       printf -- '  - `%s` %s\n' "${line%% *}" "${line#* }"
     done <<<"$commits"
-  else
+  elif [[ -z $component ]]; then
     printf -- '- Commits to review: none\n'
   fi
   if [[ $head_sha != "$checkout_sha" ]]; then
@@ -455,6 +517,17 @@ used_model=$(first_value 'model: ')
 used_effort=$(first_value 'reasoning effort: ')
 session=$(first_value 'session id: ')
 
+print_resume() {
+  local opts
+  printf -v opts '%q ' "${run_args[@]}"
+  printf 'resume: codex resume %s-C %q %s\n' "$opts" "$root" "$session"
+}
+
+# With a findings directory, Codex writes the full report there: a long one does not fit in a message.
+if [[ $status -eq 0 && -n $findings_dir && -s $findings_dir/report.md ]]; then
+  cp "$findings_dir/report.md" "$report"
+fi
+
 # A failed run must not leave a report at the repo root: /cr-apply picks the newest one.
 fail() { # message
   echo "$1" >&2
@@ -464,6 +537,12 @@ fail() { # message
   fi
   if [[ -n $warning ]]; then
     echo "$warning" >&2
+  fi
+  if [[ -n $findings_dir ]]; then
+    echo "findings up to the stop: $findings_dir" >&2
+  fi
+  if [[ -n $session ]]; then
+    print_resume >&2
   fi
   if [[ -n $fix ]]; then
     echo "with --fix, Codex can have changed the checkout before it failed: check git status and git log" >&2
@@ -494,8 +573,7 @@ echo "session: ${session:-unknown}"
 echo "model: ${used_model:-unknown}"
 echo "effort: ${used_effort:-unknown}"
 if [[ -n $session ]]; then
-  printf -v resume_opts '%q ' "${run_args[@]}"
-  printf 'resume: codex resume %s-C %q %s\n' "$resume_opts" "$root" "$session"
+  print_resume
 fi
 if [[ -n $warning ]]; then
   echo "$warning"

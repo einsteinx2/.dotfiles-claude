@@ -2,7 +2,7 @@
 name: cr-deep-codex
 description: Deep code review of the current branch + uncommitted changes by the Codex CLI, a model of another family. Codex runs its own cr-deep skill, changes no code, and the script writes its report in the /cr-deep format to the repo root (untracked). It applies no fixes; /cr-apply applies the report. Pass --model / --effort to set the Codex model and reasoning effort; the default comes from the row codex-deep-reviewer of the role file, then from the Codex profile `review`.
 disable-model-invocation: true
-argument-hint: "[--model <codex model>] [--effort <level>] [scope]"
+argument-hint: "[--model <codex model>] [--effort <level>] [scope | component <name>: <paths>]"
 ---
 
 Run one Codex review and relay its result. Do not review the code yourself, and do not change a
@@ -35,6 +35,12 @@ Arguments: `$ARGUMENTS`
      - One commit ("review commit <sha>"): `--base <sha>~1 --head <sha>`. This also works for the
        first commit of the repository.
      - A base ("against main", "since <ref>"): `--base <ref>`.
+     - A component of the app, not a change ("component scanner: internal/scan", "review the whole
+       billing code"): `--component '<name>'` and one `--files '<git pathspec>'` for each path. If the
+       user names no path, find the paths yourself. Leave tests and generated files out with
+       `--files ':(exclude,glob)**/<pattern>'`. About 15,000 to 25,000 lines fit in one review: name a
+       split if there is more. If `CR_DEEP_CODEX_SANDBOX` is `danger-full-access`, add `--findings-dir <new
+       directory outside the repository>`: a run that stops at the usage limit then keeps its findings.
      - Other text: no more options.
 
      `--diff` and `--head` leave the uncommitted changes out, as `--commits-only` does. If the text
@@ -48,7 +54,7 @@ Arguments: `$ARGUMENTS`
    timeout of 3600000:
 
    ```
-   ${CLAUDE_SKILL_DIR}/../../scripts/codex-review.sh [--model <m>] [--effort <e>] [--base <ref> | --diff <ref>] [--head <ref>] [--commits-only] [--scope '<text>'] <absolute path of the working directory>
+   ${CLAUDE_SKILL_DIR}/../../scripts/codex-review.sh [--model <m>] [--effort <e>] [--base <ref> | --diff <ref>] [--head <ref>] [--commits-only] [--component '<name>' --files '<pathspec>'... [--findings-dir <dir>]] [--scope '<text>'] <absolute path of the working directory>
    ```
 
    An `xhigh` review takes 5 to 30 minutes. Until the script exits, do not edit a file and do

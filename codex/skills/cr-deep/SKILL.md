@@ -42,6 +42,7 @@ Before you write the report:
 - Check that each review agent finished with a complete answer. Run a failed or incomplete one again. An incomplete answer is not a clean review.
 - Check that each changed subsystem and each important behavior change had a review. If not, start another review agent.
 - If a gap stays open, name it in the metadata header of the report.
+- If you or a review agent declined a part, do not try it again in other words. Continue with the rest. Add a line `- **Declined:**` to the metadata header with the files or the question, and the reason as it was given. Write "none" if nothing was declined.
 
 ### Project conventions
 A `CLAUDE.md` file has the same role as an `AGENTS.md` file. Read the `AGENTS.md` or `CLAUDE.md` file of each directory from the repository root down to each directory that the changes touch. If one of these files names a rule, the rule is the file `.claude/rules/<name>.md`. Also read each file in `.claude/rules/` whose `paths:` frontmatter matches a changed file. Use the rules about the code and the product. Ignore the instructions about the workflow of an agent (commits, pushes, pull requests, subagents). Put this section in each agent prompt.
@@ -52,6 +53,18 @@ Review:
 2. All staged, unstaged, and untracked changes in the working tree, except `code-review-*.md` files at the repo root
 
 If the arguments hold a scope, review that scope instead.
+
+### Component review (only when the scope names a component)
+The scope then lists files, not a change. Review the code of these files as it is now. Read "the diff" and "the change" in this skill as "the files of the component".
+- Give each file to at least one review agent that reads it in full. Add angles that cross the whole component: its state, its concurrent work, its error paths, its contracts.
+- Read the tests of the component as evidence. Review a test only if the list names it.
+- In the metadata header, name each file or part that got no full review.
+
+### Findings directory (only when the scope names one)
+The run can stop at any moment, for example at the usage limit. Only what is on disk is left then.
+- Give each review agent its own file in the directory, named after its angle. The agent appends each finding to it, in the format of "Report requirements", as soon as it has the evidence, before it looks for the next one. Its last line is `DONE`. Put this in each agent prompt.
+- This directory is outside the rule against new files. Keep all files in it.
+- Write the full report to `report.md` in this directory, also with `--report-in-message`. Write a long report in several steps. Your final message is then only its metadata header, `## Summary`, `## Overview`, and `## Decisions`.
 
 ### Review Focus
 Prioritize real correctness issues, bugs, security problems, broken edge cases, regressions, and clear logic errors.  
