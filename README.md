@@ -256,7 +256,7 @@ the Codex CLI, and Codex runs its own skill: `cr-deep` or `cr` (see
 `/cr-codex --fix`. If Codex changes the checkout anyway, the script prints a warning.
 
 - `/cr-deep-codex`: the script writes the report of Codex to a file
-  `code-review-<branch>-<date>-codex.md` at the repo root, in the format of `/cr-deep`. Claude
+  `code-review-<branch>-<date>-<id>-codex.md` at the repo root, in the format of `/cr-deep`. Claude
   then validates each finding with `/cr-apply` before it fixes anything.
 - `/cr-codex`: one Codex reviewer writes the handoff report of `/cr` to a file in the temp
   directory. The main session does not read it. A `grep` of the report shows if it has a
@@ -333,6 +333,16 @@ To run the review in a terminal, with no Claude session:
 ```sh
 ~/.dotfiles-claude/scripts/codex-review.sh [--skill cr [--fix]] [--base <ref> | --diff <ref>] [--head <ref>] [--commits-only] [--effort <level>] [<dir>]
 ```
+
+To review a component of the app as it is now, name it and its files:
+
+```sh
+~/.dotfiles-claude/scripts/codex-review.sh --component <name> --files <git pathspec> [--files <git pathspec>]... [--findings-dir <dir>] [--effort <level>] [<dir>]
+```
+
+With `--findings-dir`, each review agent of Codex writes each finding to a file in `<dir>` at once.
+Thus a run that stops at the usage limit keeps what it found. This needs
+`CR_DEEP_CODEX_SANDBOX=danger-full-access`, and a `<dir>` outside the repository that does not exist yet.
 
 The script prints a `watch:` line at the start: a `tail -f` command for the log, which fills
 while Codex works. Both skills give you this command too, so you can follow the review live.

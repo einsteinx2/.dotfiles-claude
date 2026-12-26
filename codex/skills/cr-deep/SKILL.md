@@ -64,7 +64,7 @@ The scope then lists files, not a change. Review the code of these files as it i
 The run can stop at any moment, for example at the usage limit. Only what is on disk is left then.
 - Give each review agent its own file in the directory, named after its angle. The agent appends each finding to it, in the format of "Report requirements", as soon as it has the evidence, before it looks for the next one. Its last line is `DONE`. Put this in each agent prompt.
 - This directory is outside the rule against new files. Keep all files in it.
-- Write the full report to `report.md` in this directory, also with `--report-in-message`. Write a long report in several steps. Your final message is then only its metadata header, `## Summary`, `## Overview`, and `## Decisions`.
+- Write the full report to `report.md` in this directory, with the sections of "Report in the final message". Write a long report in several steps. Your final message is then only its metadata header, `## Summary`, `## Overview`, and `## Decisions`. This wins over the output rules below.
 
 ### Review Focus
 Prioritize real correctness issues, bugs, security problems, broken edge cases, regressions, and clear logic errors.  
@@ -96,7 +96,7 @@ Each final message holds an overview, directly after the severity counts. The ov
 - If the review found no important finding, say so in one sentence.
 - In fix mode, say for each theme whether the fixes closed it or it stays open. Leave the detail of each fix to the **Fixes** item, and each open problem to the **Important** item.
 
-The overview is for the final message only. It does not replace or shorten any finding in the report file.
+The overview does not replace or shorten any finding in the report file.
 
 ### Final message (report-only mode)
 Your final message must be **only** a short summary, the file path, and the decisions. It holds, in this order: the severity counts, the overview of the important findings, the `Agents:` line, the report file path, this explicit statement:
@@ -109,7 +109,7 @@ Apart from the overview and the decisions, do not echo the findings into the cha
 
 ### Report in the final message (only when --report-in-message is present)
 A caller that runs Codex in a read-only sandbox passes `--report-in-message`, for example `/cr-deep-codex` of Claude Code. The caller writes your final message to the report file. In this mode:
-- Do not write the report file. Apply no fix, also when `--fix` is present.
+- Write no report file at the repo root. Apply no fix, also with `--fix`.
 - Your final message is the full report and nothing else. Start it with the line `# Code review: <branch>`. Do not add an introduction, a closing remark, or the items of "Final message (report-only mode)".
 - Use these sections, in this order: the metadata header, `## Summary` (the table of counts by severity), `## Overview` (the overview of the important findings), `## Decisions`, and `## Findings` (the findings grouped by severity, under the headings `### Critical`, `### High`, `### Medium`, `### Low`, and `### Info`). Keep each severity heading, also with no finding under it: then write "None." under it.
 - Write the `Agents:` line as `- **Agents:** REVIEWER_PLACEHOLDER`. The caller puts the model and the effort in its place.

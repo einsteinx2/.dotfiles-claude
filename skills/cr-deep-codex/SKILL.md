@@ -1,6 +1,6 @@
 ---
 name: cr-deep-codex
-description: Deep code review of the current branch + uncommitted changes by the Codex CLI, a model of another family. Codex runs its own cr-deep skill, changes no code, and the script writes its report in the /cr-deep format to the repo root (untracked). It applies no fixes; /cr-apply applies the report. Pass --model / --effort to set the Codex model and reasoning effort; the default comes from the row codex-deep-reviewer of the role file, then from the Codex profile `review`.
+description: Deep code review of the current branch + uncommitted changes, or of one component of the app as it is now, by the Codex CLI, a model of another family. Codex runs its own cr-deep skill, changes no code, and the script writes its report in the /cr-deep format to the repo root (untracked). It applies no fixes; /cr-apply applies the report. Pass --model / --effort to set the Codex model and reasoning effort; the default comes from the row codex-deep-reviewer of the role file, then from the Codex profile `review`.
 disable-model-invocation: true
 argument-hint: "[--model <codex model>] [--effort <level>] [scope | component <name>: <paths>]"
 ---
@@ -36,11 +36,12 @@ Arguments: `$ARGUMENTS`
        first commit of the repository.
      - A base ("against main", "since <ref>"): `--base <ref>`.
      - A component of the app, not a change ("component scanner: internal/scan", "review the whole
-       billing code"): `--component '<name>'` and one `--files '<git pathspec>'` for each path. If the
-       user names no path, find the paths yourself. Leave tests and generated files out with
-       `--files ':(exclude,glob)**/<pattern>'`. About 15,000 to 25,000 lines fit in one review: name a
-       split if there is more. If `CR_DEEP_CODEX_SANDBOX` is `danger-full-access`, add `--findings-dir <new
-       directory outside the repository>`: a run that stops at the usage limit then keeps its findings.
+       billing code"): `--component '<name>'` and one `--files '<git pathspec>'` for each path, from
+       the root of the repository. If the user names no path, find the paths yourself. Leave tests and
+       generated files out with `--files ':(exclude,glob)**/<pattern>'`. About 15,000 to 25,000 lines
+       fit in one review: name a split if there is more. If `CR_DEEP_CODEX_SANDBOX` is
+       `danger-full-access`, add `--findings-dir <dir>` outside the repository, with a `<dir>` that does
+       not exist yet: a run that stops at the usage limit then keeps its findings.
      - Other text: no more options.
 
      `--diff` and `--head` leave the uncommitted changes out, as `--commits-only` does. If the text
@@ -67,8 +68,8 @@ Arguments: `$ARGUMENTS`
 5. If the script prints `nothing to review`, say so and stop.
 6. If the script exits with a non-zero status, report the exit status and the lines it printed.
    Do not run it again on your own. If the Codex skill is not linked, the script prints the
-   commands that link it: give them to the user, and do not run them. The script moves an
-   invalid report out of the repo root, so `/cr-apply` does not pick it up.
+   commands that link it: give them to the user, and do not run them. The script puts only a
+   complete report at the repo root, so `/cr-apply` does not pick up another one.
 7. If the script succeeds, it ends with the lines `report:`, `log:`, `session:`, `model:`,
    `effort:`, and `resume:`. Read the report file up to the end of its `## Decisions` section.
    Do not read the findings.
@@ -81,12 +82,16 @@ Arguments: `$ARGUMENTS`
 The final message holds, in this order:
 
 1. The severity counts of the `## Summary` table, in one line.
-2. The `## Overview` text of the report.
+2. The `## Overview` text of the report. Then one line for each part that got no full review or that
+   Codex declined, if the metadata header of the report names one.
 3. The line `Reviewer: Codex <model>, effort <effort>`, from the output of the script.
 4. The report path, and this statement:
 
    > Report saved to `<path>`. No fixes were applied. To validate and apply the findings, run
    > `/cr-apply <path>`.
+
+   If the checkout is on the default branch or a detached `HEAD`, or a tracked file has changes, add
+   that `/cr-apply` first needs a clean topic branch that holds the reviewed code.
 
 5. The command for follow-up questions to the same Codex session: the `resume:` line of the
    script, without the `resume: ` prefix. It keeps the profile and the sandbox of the
